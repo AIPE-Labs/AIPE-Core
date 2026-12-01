@@ -1,4 +1,4 @@
-# Engineering metadata v0.1
+# Engineering metadata
 
 ## Identity, version and extension boundaries
 
@@ -8,7 +8,7 @@ segment separator, for example `project.dab-10kw`, `device.candidate-1` or
 Tool/skill/agent attribution identifiers may repeat because they identify the
 same producer. Evidence references always point to a state evidence ID.
 
-`schema_version: 0.1.0` governs Core interchange only. Schemas use JSON Schema
+`schema_version` (`0.1.0` or `0.2.0`) governs Core interchange only. Schemas use JSON Schema
 2020-12 and immutable logical `$id` values. Domain data versions, producer
 versions and Registry manifest versions have separate ownership. A reader must
 reject unsupported versions rather than silently downgrade them.
@@ -34,8 +34,11 @@ Finite JSON numbers only: NaN, Infinity and duplicate object keys are rejected.
 An absent property means unknown or not supplied; zero is an actual supplied
 quantity. Arrays may be empty. Physical quantities need enclosing domain
 `evidence_refs`; semiconductor `ratings` inherit the component's references.
-v0.1 does not yet encode uncertainty distributions, waveforms or interval units.
-Use artifacts and explicit limitations instead of overloading scalar values.
+Core 0.2.0 adds the units `C`, `V*s`, `J/K`, `V/s`, `A/s`, `1/s`, `A/m`, `A/m^2`,
+`W/m^2/K`, `W/m^3`, `J/m^3`, `H/m` and `Ohm*m`, columns of numbers
+(`{"unit": "A", "values": [...]}`) and piecewise-linear waveforms; see
+[component-stress.md](component-stress.md). Uncertainty is not yet encoded. Use
+artifacts and explicit limitations instead of overloading scalar values.
 
 ## Sources, provenance and derived results
 

@@ -1,0 +1,64 @@
+# AGENTS.md
+
+Guidance for people and coding agents working in this repository.
+
+## What this repository is
+
+AIPE Core is the shared contract of the AIPE repositories: JSON Schemas, a validator and
+typed Python objects. Other repositories install it from a git tag. It contains no
+topology model, solver, device data or agent.
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `schemas/` | Schemas of the current release (0.2.0). Their `$id` is the raw GitHub URL at the release tag, so the files must stay at this path |
+| `src/aipe_core/` | The package. `schemas/v0.1.0/` holds the frozen 0.1.0 schemas; the wheel also carries `schemas/` as `schemas/v0.2.0/` |
+| `src/aipe_core/validation.py` | Schema and cross-reference checks for both documents |
+| `src/aipe_core/stress.py`, `waveform.py` | Typed view of a Component Stress document and its reductions |
+| `scripts/validate.py` | Path-based entry point kept for Core 0.1 callers; do not rename its functions |
+| `scripts/release_notes.py` | Used by the release workflow |
+| `examples/` | Example documents, their generators (`generators/`, `generate.py`) and `consumers.py` |
+| `tests/` | `unittest` suites; no test needs the network |
+| `docs/` | Contract, adoption guide, migration note, conventions, proposals |
+| `contracts/` | Semantic contracts for databases, tools, skills and agents |
+| `aipe.yaml` | Capability manifest read by AIPE-Registry |
+
+## Commands
+
+```sh
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python examples/generate.py --check
+python examples/consumers.py examples/dab-10kw/component-stress.json examples/inverter-100kw/component-stress.json
+aipe-core validate examples/*/*.json
+```
+
+## Rules
+
+- A released schema is immutable. A change of shape needs a new version, a new `$id`
+  base, a frozen copy of the previous release under `src/aipe_core/schemas/`, a
+  migration function with tests, and a changelog entry.
+- Keep the package light: Python 3.10+, pure Python, `jsonschema` as the only direct dependency
+  (it brings `rpds-py`, a compiled wheel available for the common platforms).
+- Topology models do not belong here. The generators under `examples/` are fixtures for
+  the contract; real models live in AIPE-Electrical-Design.
+- The example files are generated. Change the generator, run `python examples/generate.py`
+  and commit both; CI fails when they differ.
+- Component code must not branch on `topology`. If a consumer needs something the
+  contract does not carry, extend the contract.
+- SI units and kelvin everywhere; quantities are `{value, unit}`; absent means unknown.
+- Never invent component data, measurements or citations. Synthetic examples are
+  labelled as such.
+- Keep `scripts/validate.py`, `requirements-dev.txt`,
+  `schemas/engineering-state.schema.json` and `examples/dab-10kw/engineering-state.json`
+  at their paths: other repositories load them by path.
+
+## Releasing
+
+1. Set the version in `pyproject.toml` and `src/aipe_core/__init__.py`, and add a
+   `## <version> — <date>` section to `CHANGELOG.md`.
+2. Merge to `main`. When the `Core contracts` workflow succeeds there, the `Release`
+   workflow creates the tag `v<version>` and a GitHub Release with that changelog
+   section. It does nothing when the tag exists or the changelog has no such section.
+3. Tags are never moved. A mistake is fixed by a new version.
