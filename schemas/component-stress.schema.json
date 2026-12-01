@@ -1,0 +1,744 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/component-stress.schema.json",
+  "title": "AIPE Component Stress",
+  "description": "What a circuit-level model hands to component-level models for one operating point, independent of the topology that produced it.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "component-stress"
+    },
+    "schema_version": {
+      "const": "0.2.0"
+    },
+    "id": {
+      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "topology": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label of the producing topology. Informative: a consumer must not branch on it."
+    },
+    "operating_point": {
+      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/operating-point.schema.json"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "enum": [
+            "analytical",
+            "simulated",
+            "measured"
+          ]
+        },
+        "fidelity": {
+          "enum": [
+            "averaged",
+            "ideal_switching",
+            "detailed_switching",
+            "as_measured"
+          ],
+          "description": "averaged: no switching ripple. ideal_switching: ideal switches, no dead time or parasitics. detailed_switching: device and parasitic behaviour modelled. as_measured: reduced from a measurement."
+        },
+        "producer": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/attribution"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/artifact"
+          }
+        },
+        "created_at": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/timestamp"
+        }
+      },
+      "required": [
+        "method",
+        "fidelity",
+        "producer"
+      ],
+      "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time",
+          "description": "Repetition period of everything in the document: the switching period for a DC-DC converter, the fundamental period for an inverter."
+        },
+        "switching_periods": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of switching periods in the timeline period."
+        },
+        "periodic": {
+          "type": "boolean",
+          "description": "False when the timeline is a representative window that does not close on itself, for example a measurement. Default true."
+        }
+      },
+      "required": [
+        "period",
+        "switching_periods"
+      ],
+      "additionalProperties": false
+    },
+    "slots": {
+      "type": "object",
+      "properties": {
+        "switches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "time_shift": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_offset",
+                "description": "This slot sees its class stress delayed by this time (modulo the timeline period). Default 0."
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              }
+            },
+            "required": [
+              "id",
+              "symmetry_class"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "magnetics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "time_shift": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_offset",
+                "description": "This slot sees its class stress delayed by this time (modulo the timeline period). Default 0."
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              },
+              "kind": {
+                "enum": [
+                  "inductor",
+                  "transformer",
+                  "coupled_inductor",
+                  "other"
+                ]
+              },
+              "windings": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "relative_turns": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/ratio",
+                      "description": "Turns of this winding divided by the turns of the reference winding, when the circuit model fixes it."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "inductance": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/inductance",
+                "description": "Inductance the circuit model assumes at the reference winding (self or magnetising inductance)."
+              },
+              "leakage_inductance": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/inductance",
+                "description": "Leakage inductance the circuit model assumes, referred to the reference winding."
+              }
+            },
+            "required": [
+              "id",
+              "symmetry_class",
+              "kind",
+              "windings"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "capacitors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "group": {
+                "type": "string",
+                "minLength": 1
+              },
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "time_shift": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_offset",
+                "description": "This slot sees its class stress delayed by this time (modulo the timeline period). Default 0."
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              },
+              "capacitance": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/capacitance",
+                "description": "Capacitance the circuit model assumes, when it fixes one."
+              }
+            },
+            "required": [
+              "id",
+              "symmetry_class"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "switches",
+        "magnetics",
+        "capacitors"
+      ],
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            },
+            "symmetry_class": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            },
+            "time_shift": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_offset"
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id",
+            "symmetry_class"
+          ]
+        }
+      },
+      "description": "Component positions by kind. switches, magnetics and capacitors are defined by this release; a later release or an extension may add kinds (for example conductors or filters). A consumer ignores kinds it does not know.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "stress": {
+      "type": "object",
+      "properties": {
+        "switches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provenance": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "enum": [
+                      "analytical",
+                      "simulated",
+                      "measured"
+                    ]
+                  },
+                  "fidelity": {
+                    "enum": [
+                      "averaged",
+                      "ideal_switching",
+                      "detailed_switching",
+                      "as_measured"
+                    ],
+                    "description": "averaged: no switching ripple. ideal_switching: ideal switches, no dead time or parasitics. detailed_switching: device and parasitic behaviour modelled. as_measured: reduced from a measurement."
+                  },
+                  "producer": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/attribution"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "assumptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "artifacts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/artifact"
+                    }
+                  },
+                  "created_at": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/timestamp"
+                  }
+                },
+                "required": [
+                  "method",
+                  "fidelity",
+                  "producer"
+                ],
+                "additionalProperties": false
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              },
+              "blocking_voltage": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/voltage",
+                "description": "Highest off-state voltage across the position."
+              },
+              "conduction": {
+                "type": "object",
+                "properties": {
+                  "t_start": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+                  },
+                  "t_end": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+                  },
+                  "i_start": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_series"
+                  },
+                  "i_end": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_series"
+                  },
+                  "gate": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "on",
+                        "off"
+                      ]
+                    },
+                    "description": "Gate state during each interval; all on when absent."
+                  }
+                },
+                "required": [
+                  "t_start",
+                  "t_end",
+                  "i_start",
+                  "i_end"
+                ],
+                "additionalProperties": false,
+                "description": "Intervals in which the position carries current, one column per field. Current is linear from i_start to i_end, positive in the forward direction (drain to source, collector to emitter), negative in reverse conduction. The current is zero outside the intervals."
+              },
+              "switching": {
+                "type": "object",
+                "properties": {
+                  "time": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+                  },
+                  "kind": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "turn_on",
+                        "turn_off",
+                        "reverse_recovery"
+                      ]
+                    }
+                  },
+                  "voltage": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/voltage_series"
+                  },
+                  "current": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_series"
+                  },
+                  "commutation": {
+                    "type": "array",
+                    "items": {
+                      "enum": [
+                        "hard",
+                        "soft",
+                        "unknown"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "time",
+                  "kind",
+                  "voltage",
+                  "current",
+                  "commutation"
+                ],
+                "additionalProperties": false,
+                "description": "Switching events, one column per field. voltage: off-state voltage before turn-on, after turn-off or after recovery. current: current of the position just after turn-on, just before turn-off, or the reverse current that is commutated away, with the conduction sign convention."
+              },
+              "commutation_basis": {
+                "enum": [
+                  "current_direction",
+                  "charge_based",
+                  "voltage_waveform"
+                ],
+                "description": "How soft commutation was decided: from the current direction only (necessary condition), from a charge balance with the output capacitance, or from the drain-source voltage waveform."
+              }
+            },
+            "required": [
+              "symmetry_class",
+              "blocking_voltage",
+              "conduction",
+              "switching",
+              "commutation_basis"
+            ],
+            "additionalProperties": false,
+            "description": "Stress of a switch position, not of a device: currents are the total of the position, however it is realised (one discrete, paralleled discretes, a power module, a switch with a separate anti-parallel diode)."
+          }
+        },
+        "magnetics": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provenance": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "enum": [
+                      "analytical",
+                      "simulated",
+                      "measured"
+                    ]
+                  },
+                  "fidelity": {
+                    "enum": [
+                      "averaged",
+                      "ideal_switching",
+                      "detailed_switching",
+                      "as_measured"
+                    ],
+                    "description": "averaged: no switching ripple. ideal_switching: ideal switches, no dead time or parasitics. detailed_switching: device and parasitic behaviour modelled. as_measured: reduced from a measurement."
+                  },
+                  "producer": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/attribution"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "assumptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "artifacts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/artifact"
+                    }
+                  },
+                  "created_at": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/timestamp"
+                  }
+                },
+                "required": [
+                  "method",
+                  "fidelity",
+                  "producer"
+                ],
+                "additionalProperties": false
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              },
+              "windings": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "winding": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+                    },
+                    "current": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_waveform"
+                    },
+                    "flux_linkage": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/flux_linkage_waveform",
+                      "description": "Optional: integral of this winding's own voltage with zero mean, where it differs from the reference winding scaled by the turns (leakage, several flux paths)."
+                    }
+                  },
+                  "required": [
+                    "winding",
+                    "current"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "excitation": {
+                "type": "object",
+                "properties": {
+                  "reference_winding": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+                  },
+                  "flux_linkage": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/flux_linkage_waveform",
+                    "description": "Integral of the reference-winding voltage with zero mean (alternating part)."
+                  },
+                  "dc_bias_current": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current",
+                    "description": "Mean magnetising current referred to the reference winding."
+                  }
+                },
+                "required": [
+                  "reference_winding",
+                  "flux_linkage",
+                  "dc_bias_current"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "symmetry_class",
+              "windings",
+              "excitation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "capacitors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "symmetry_class": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "provenance": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "enum": [
+                      "analytical",
+                      "simulated",
+                      "measured"
+                    ]
+                  },
+                  "fidelity": {
+                    "enum": [
+                      "averaged",
+                      "ideal_switching",
+                      "detailed_switching",
+                      "as_measured"
+                    ],
+                    "description": "averaged: no switching ripple. ideal_switching: ideal switches, no dead time or parasitics. detailed_switching: device and parasitic behaviour modelled. as_measured: reduced from a measurement."
+                  },
+                  "producer": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/attribution"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "assumptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "artifacts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/artifact"
+                    }
+                  },
+                  "created_at": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/timestamp"
+                  }
+                },
+                "required": [
+                  "method",
+                  "fidelity",
+                  "producer"
+                ],
+                "additionalProperties": false
+              },
+              "extensions": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+              },
+              "current": {
+                "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_waveform"
+              },
+              "current_spectrum": {
+                "type": "object",
+                "properties": {
+                  "frequency": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/frequency_series"
+                  },
+                  "rms": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_series"
+                  }
+                },
+                "required": [
+                  "frequency",
+                  "rms"
+                ],
+                "additionalProperties": false,
+                "description": "RMS current per frequency component, for sources without a waveform."
+              },
+              "voltage": {
+                "type": "object",
+                "properties": {
+                  "dc": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/voltage"
+                  },
+                  "ripple_peak_to_peak": {
+                    "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/voltage"
+                  }
+                },
+                "required": [
+                  "dc"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "symmetry_class",
+              "voltage"
+            ],
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "current"
+                ]
+              },
+              {
+                "required": [
+                  "current_spectrum"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "switches",
+        "magnetics",
+        "capacitors"
+      ],
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "symmetry_class": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            }
+          },
+          "required": [
+            "symmetry_class"
+          ]
+        }
+      },
+      "description": "Stress records by kind, one per symmetry class of the slots of that kind. Unknown kinds are ignored by a consumer.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "extensions": {
+      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "id",
+    "topology",
+    "operating_point",
+    "provenance",
+    "timeline",
+    "slots",
+    "stress"
+  ],
+  "additionalProperties": false
+}

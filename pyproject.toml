@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aipe-core"
+version = "0.2.0"
+description = "AIPE Core: Engineering State and Component Stress schemas, validation and typed objects"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Fulong Li" }]
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+# Needed by validate(), check() and the aipe-core command; not by load() or the typed objects.
+validation = ["jsonschema[format-nongpl]>=4.23,<5"]
+
+[project.urls]
+Repository = "https://github.com/AIPE-Labs/AIPE-Core"
+Changelog = "https://github.com/AIPE-Labs/AIPE-Core/blob/main/CHANGELOG.md"
+
+[project.scripts]
+aipe-core = "aipe_core.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aipe_core"]
+
+# The current release's schemas live in schemas/ so that their $id URLs resolve at the
+# release tag; the wheel carries them next to the frozen earlier releases.
+[tool.hatch.build.targets.wheel.force-include]
+"schemas" = "aipe_core/schemas/v0.2.0"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "schemas", "examples", "tests", "docs", "scripts", "CHANGELOG.md", "aipe.yaml"]

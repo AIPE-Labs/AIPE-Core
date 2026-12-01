@@ -6,21 +6,27 @@
   "domains": [
     "power-electronics"
   ],
-  "description": "Versioned SI Engineering State schemas, evidence conventions and semantic interoperability contracts.",
+  "description": "Versioned SI Engineering State and Component Stress schemas, evidence conventions, validation package and semantic interoperability contracts.",
   "status": "experimental",
   "maturity": "prototype",
   "repository": "https://github.com/AIPE-Labs/AIPE-Core",
   "license": "MIT",
   "capabilities": [
     "engineering-state-schema",
+    "component-stress-schema",
     "engineering-evidence-contracts",
     "offline-state-validation"
   ],
   "inputs": [
     {
       "name": "engineering-state",
-      "description": "Portable SI engineering context to validate.",
-      "schema": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/engineering-state.schema.json"
+      "description": "Portable SI engineering context to validate (0.1.0 or 0.2.0).",
+      "schema": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/engineering-state.schema.json"
+    },
+    {
+      "name": "component-stress",
+      "description": "Topology-independent stress of switch, magnetic and capacitor positions for one operating point.",
+      "schema": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/component-stress.schema.json"
     }
   ],
   "outputs": [
@@ -64,17 +70,22 @@
     "status": "tested",
     "evidence": [
       "tests/test_contract.py",
+      "tests/test_component_stress.py",
       ".github/workflows/validate.yml"
     ],
     "limitations": [
       "Schema and semantic checks do not prove engineering correctness or authenticate artifacts.",
-      "The checker resolves schemas from the local schemas/ directory and never downloads them."
+      "The checker resolves schemas from the files shipped with the package and never downloads them.",
+      "The Component Stress examples are ideal-switch analytical fixtures, not designs."
     ]
   },
   "documentation": [
     "README.md",
+    "docs/component-stress.md",
+    "docs/adoption-guide.md",
+    "docs/migration-0.2.md",
     "docs/metadata.md",
-    "docs/architecture-v0.1.md",
+    "docs/validation.md",
     "contracts/README.md"
   ]
 }

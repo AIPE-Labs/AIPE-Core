@@ -1,5 +1,8 @@
 # AIPE Ecosystem v0.1 architecture freeze
 
+> Historical record of the October 2026 freeze, kept unchanged below. Repository roles
+> and Core's content have moved on since; see the [README](../README.md).
+
 Frozen 2026-10-07 after inspecting all eleven canonical checkouts, repository
 metadata, existing schemas/APIs, Academy instructions, and the existing awesome
 list. AIPE means **AI for Power Engineering**; power electronics is the first

@@ -1,17 +1,27 @@
+"""Engineering State checks, run through the path-based entry point that Core 0.1 callers use."""
+
 import copy
-import json
-from pathlib import Path
 import socket
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.validate import ROOT, load_json, state_validator, validate_state
 
+import aipe_core
+
 
 class EngineeringStateTests(unittest.TestCase):
+    """The 0.1.0 example and, in the subclass, its 0.2.0 migration obey the same rules."""
+
+    version = "0.1.0"
+
     def setUp(self):
         self.state = load_json(ROOT / "examples/dab-10kw/engineering-state.json")
+        self.assertEqual(self.state["schema_version"], "0.1.0")
+        if self.version != "0.1.0":
+            self.state = aipe_core.migrate_state(self.state)
 
     def assertInvalid(self, text=None):
         errors = validate_state(self.state)
@@ -59,7 +69,7 @@ class EngineeringStateTests(unittest.TestCase):
         self.state["project"]["created_at"] = "2026-99-99"
         self.assertInvalid("date-time")
         self.state["schema_version"] = "1.0.0"
-        self.assertInvalid("0.1.0")
+        self.assertInvalid("was expected")
 
     def test_namespaced_extensions_are_allowed(self):
         self.state["extensions"] = {"example.custom": {"independent_domain": 3}}
@@ -130,6 +140,89 @@ class EngineeringStateTests(unittest.TestCase):
                 path.write_text(content, encoding="utf-8")
                 with self.assertRaises(ValueError):
                     load_json(path)
+
+
+class MigratedEngineeringStateTests(EngineeringStateTests):
+    version = "0.2.0"
+
+    def test_new_units_and_ac_operating_point_are_accepted(self):
+        point = self.state["requirements"]["operating_points"][0]
+        point["output_frequency"] = {"value": 50, "unit": "Hz"}
+        point["output_phase_count"] = 3
+        point["displacement_angle"] = {"value": 0.45, "unit": "rad"}
+        self.assertEqual(validate_state(self.state), [])
+
+    def test_component_stress_reference(self):
+        self.state["component_stress"] = [{
+            "id": "stress-ref.nominal", "operating_point_ref": "operating-point.nominal",
+            "document": {"uri": "component-stress.json", "media_type": "application/json",
+                         "size_bytes": 11265, "role": "component-stress"},
+            "evidence_refs": ["evidence.design-brief"]}]
+        self.assertEqual(validate_state(self.state), [])
+        self.state["component_stress"][0]["operating_point_ref"] = "operating-point.missing"
+        self.assertInvalid("unknown operating point")
+
+
+class CompatibilityTests(unittest.TestCase):
+    def setUp(self):
+        self.state = load_json(ROOT / "examples/dab-10kw/engineering-state.json")
+
+    def test_0_1_state_validates_against_the_frozen_0_1_schemas(self):
+        # AIPE-Workflows calls validate_state(state, core_dir / "schemas") with a 0.1.0 state.
+        self.assertEqual(validate_state(self.state, ROOT / "schemas"), [])
+        self.assertEqual(aipe_core.validate(self.state), [])
+
+    def test_0_2_fields_are_not_accepted_in_a_0_1_state(self):
+        self.state["component_stress"] = []
+        self.assertTrue(validate_state(self.state))
+
+    def test_frozen_0_1_schemas_are_the_released_ones(self):
+        directory = aipe_core.schema_dir("0.1.0")
+        names = sorted(path.name for path in directory.glob("*.schema.json"))
+        self.assertEqual(len(names), 14)
+        for path in directory.glob("*.schema.json"):
+            self.assertTrue(load_json(path)["$id"].startswith(aipe_core.schema_base("0.1.0")), path)
+
+    def test_current_schema_ids_follow_the_release(self):
+        directory = aipe_core.schema_dir()
+        self.assertEqual(len(list(directory.glob("*.schema.json"))), 16)
+        for path in directory.glob("*.schema.json"):
+            self.assertEqual(load_json(path)["$id"], aipe_core.schema_base() + path.name)
+            self.assertNotIn("v0.1.0", path.read_text(encoding="utf-8"))
+
+    def test_migration_is_a_copy_and_idempotent(self):
+        migrated = aipe_core.migrate_state(self.state)
+        self.assertEqual(self.state["schema_version"], "0.1.0")
+        self.assertEqual(migrated["schema_version"], "0.2.0")
+        self.assertEqual(aipe_core.migrate_state(migrated), migrated)
+        self.assertEqual({k: v for k, v in migrated.items() if k != "schema_version"},
+                         {k: v for k, v in self.state.items() if k != "schema_version"})
+        with self.assertRaises(ValueError):
+            aipe_core.migrate_state({"schema_version": "0.0.1"})
+        with self.assertRaises(ValueError):
+            aipe_core.migrate_state(migrated, to="0.1.0")
+
+    def test_version_matches_everywhere(self):
+        text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn(f'version = "{aipe_core.__version__}"', text)
+        self.assertEqual(aipe_core.__version__, aipe_core.CURRENT_VERSION)
+        self.assertIn(f"## {aipe_core.__version__} ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+
+class ReleaseNotesTests(unittest.TestCase):
+    def test_version_and_changelog_section(self):
+        from scripts.release_notes import changelog_section, project_version
+        self.assertEqual(project_version((ROOT / "pyproject.toml").read_text(encoding="utf-8")),
+                         aipe_core.__version__)
+        text = "# Changelog\n\n## 0.3.0 — 2027-01-01\n\nNew.\n\n- item\n\n## 0.2.0 — 2026-12-01\n\nOld.\n\n## 0.1.0\n"
+        self.assertEqual(changelog_section(text, "0.3.0"), "New.\n\n- item\n")
+        self.assertEqual(changelog_section(text, "0.2.0"), "Old.\n")
+        self.assertIsNone(changelog_section(text, "0.1.0"))  # heading without content
+        self.assertIsNone(changelog_section(text, "0.2"))
+        self.assertIsNone(changelog_section(text, "0.4.0"))
+        notes = changelog_section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), aipe_core.__version__)
+        self.assertIn("Component Stress", notes)
+        self.assertNotIn("First tagged release", notes)
 
 
 if __name__ == "__main__":

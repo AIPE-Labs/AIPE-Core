@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/component-stress-set.schema.json",
+  "title": "AIPE Component Stress Set",
+  "description": "An ordered set of Component Stress documents of one design at several operating points, for example load steps, voltage corners or a mission profile.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "const": "component-stress-set"
+    },
+    "schema_version": {
+      "const": "0.2.0"
+    },
+    "id": {
+      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weight_basis": {
+      "enum": [
+        "time",
+        "energy"
+      ],
+      "description": "What the member weights are shares of: operating time, or processed energy. Required when a member has a weight."
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "rated",
+              "worst_case",
+              "partial_load",
+              "corner",
+              "mission_profile",
+              "other"
+            ],
+            "description": "rated: the nominal point. worst_case: sizing point for thermal, saturation or voltage limits. partial_load: a load step. corner: an input or output voltage corner. mission_profile: one bin of a profile."
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Relative share of this member; weights are normalised by the consumer. A member without weight takes no part in weighted means."
+          },
+          "stress": {
+            "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/component-stress.schema.json",
+            "description": "The member's document, embedded."
+          },
+          "document": {
+            "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/artifact",
+            "description": "The member's document, by reference; a relative uri is relative to the set file."
+          },
+          "extensions": {
+            "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+          }
+        },
+        "required": [
+          "id",
+          "role"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "stress"
+            ]
+          },
+          {
+            "required": [
+              "document"
+            ]
+          }
+        ],
+        "additionalProperties": false
+      }
+    },
+    "extensions": {
+      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"
+    }
+  },
+  "required": [
+    "kind",
+    "schema_version",
+    "id",
+    "members"
+  ],
+  "additionalProperties": false
+}

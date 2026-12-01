@@ -1,7 +1,7 @@
 # Contributing
 
 Propose a focused pull request against the canonical repository. Do not merge or
-publish mutable schemas automatically. Run the README validation commands and
+publish mutable schemas automatically. Run the commands in [AGENTS.md](AGENTS.md) and
 review the diff, including all example/provenance changes. Add negative tests
 for interoperability failures and positive tests for supported mappings.
 
