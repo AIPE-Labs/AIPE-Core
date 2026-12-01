@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/common.schema.json",
+  "$id": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json",
   "title": "AIPE Common",
   "$defs": {
     "id": {
@@ -40,7 +40,20 @@
             "T",
             "W/m/K",
             "J",
-            "rad"
+            "rad",
+            "C",
+            "V*s",
+            "J/K",
+            "V/s",
+            "A/s",
+            "1/s",
+            "A/m",
+            "A/m^2",
+            "W/m^2/K",
+            "W/m^3",
+            "J/m^3",
+            "H/m",
+            "Ohm*m"
           ]
         }
       },
@@ -53,7 +66,7 @@
     "evidence_refs": {
       "type": "array",
       "items": {
-        "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/common.schema.json#/$defs/id"
+        "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
       },
       "uniqueItems": true
     },
@@ -65,7 +78,7 @@
       "type": "object",
       "properties": {
         "id": {
-          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/common.schema.json#/$defs/id"
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
         },
         "name": {
           "type": "string",
@@ -99,6 +112,14 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
           "type": "string",
           "minLength": 1
         }
@@ -395,6 +416,215 @@
       "required": [
         "value",
         "unit"
+      ],
+      "additionalProperties": false
+    },
+    "charge": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "const": "C"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "flux_linkage": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "const": "V*s"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "time_offset": {
+      "description": "Signed or zero time, for delays and instants.",
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "const": "s"
+        }
+      },
+      "required": [
+        "value",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "time_series": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "const": "s"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "current_series": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "const": "A"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "voltage_series": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "const": "V"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "frequency_series": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "const": "Hz"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "flux_linkage_series": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "const": "V*s"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "unit",
+        "values"
+      ],
+      "additionalProperties": false
+    },
+    "current_waveform": {
+      "description": "Current waveform. Piecewise linear over the timeline period; time is non-decreasing, starts at 0 and ends at the period; a repeated instant is a step.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+        },
+        "value": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_series"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "voltage_waveform": {
+      "description": "Voltage waveform. Piecewise linear over the timeline period; time is non-decreasing, starts at 0 and ends at the period; a repeated instant is a step.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+        },
+        "value": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/voltage_series"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "time",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "flux_linkage_waveform": {
+      "description": "Flux-linkage waveform. Piecewise linear over the timeline period; time is non-decreasing, starts at 0 and ends at the period; a repeated instant is a step.",
+      "type": "object",
+      "properties": {
+        "time": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_series"
+        },
+        "value": {
+          "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/flux_linkage_series"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "time",
+        "value"
       ],
       "additionalProperties": false
     }
