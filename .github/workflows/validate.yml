@@ -37,18 +37,36 @@ jobs:
           python -m build --wheel
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install dist/*.whl
-      - name: Use the installed package outside the checkout
+      - name: Without jsonschema, documents load and typed objects work
         run: |
           cp -r examples "$RUNNER_TEMP/examples"
           cd "$RUNNER_TEMP"
+          venv/bin/python - <<'PY'
+          import importlib.util
+          import aipe_core
+          assert importlib.util.find_spec("jsonschema") is None
+          stress = aipe_core.load_component_stress("examples/inverter-100kw/component-stress.json", validate=False)
+          assert len(list(stress.switches())) == 6
+          try:
+              aipe_core.validate({"kind": "component-stress"})
+          except ImportError as error:
+              assert "aipe-core[validation]" in str(error)
+          else:
+              raise SystemExit("validation should need jsonschema")
+          PY
+          venv/bin/pip install "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)[validation]"
+      - name: Use the installed package outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
           venv/bin/aipe-core --version
           venv/bin/aipe-core validate examples/dab-10kw/engineering-state.json \
-            examples/dab-10kw/component-stress.json examples/inverter-100kw/component-stress.json
+            examples/dab-10kw/component-stress.json examples/dab-10kw/component-stress-set.json \
+            examples/inverter-100kw/component-stress.json
           venv/bin/python - <<'PY'
           import pathlib
           import aipe_core
           assert "site-packages" in aipe_core.__file__, aipe_core.__file__
-          for version, count in (("0.1.0", 14), ("0.2.0", 15)):
+          for version, count in (("0.1.0", 14), ("0.2.0", 16)):
               files = list(pathlib.Path(aipe_core.schema_dir(version)).glob("*.schema.json"))
               assert len(files) == count, (version, len(files))
           stress = aipe_core.load_component_stress("examples/inverter-100kw/component-stress.json")

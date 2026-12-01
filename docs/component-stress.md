@@ -5,10 +5,13 @@ models for one operating point. It is written so that a device-loss model, a mag
 model, a capacitor model and a thermal model can each do their work from it alone,
 without knowing which topology produced it.
 
-- Schema: [`schemas/component-stress.schema.json`](../schemas/component-stress.schema.json)
-- Python: `aipe_core.load_component_stress(path)` returns a typed `ComponentStress`
+- Schemas: [`component-stress.schema.json`](../schemas/component-stress.schema.json) and
+  [`component-stress-set.schema.json`](../schemas/component-stress-set.schema.json)
+- Python: `aipe_core.load_component_stress(path)` returns a typed `ComponentStress`,
+  `aipe_core.load_stress_set(path)` a `StressSet`
 - Worked examples: [10 kW dual active bridge](../examples/dab-10kw/component-stress.json),
-  [100 kW three-phase two-level inverter](../examples/inverter-100kw/component-stress.json)
+  [100 kW three-phase two-level inverter](../examples/inverter-100kw/component-stress.json),
+  [a set of two DAB operating points](../examples/dab-10kw/component-stress-set.json)
 - Models that consume it: [`examples/consumers.py`](../examples/consumers.py)
 - Design record: [proposals/0001-component-stress.md](proposals/0001-component-stress.md)
 
@@ -104,7 +107,15 @@ inverter example has six switches in one class.
   `inductance` and `leakage_inductance` are the values the circuit model assumed.
 - Capacitor slots may carry the `capacitance` the circuit model assumed.
 
-All three lists are required and may be empty.
+`switches`, `magnetics` and `capacitors` are required and may be empty.
+
+**Other kinds.** `slots` and `stress` may hold further lists under other lower-case
+names, for example `conductors`, `filters` or `sensors`. Such a slot needs only `id` and
+`symmetry_class`, such a stress record only `symmetry_class`; everything else in them is
+open. The checker applies the generic rules (unique ids, one record per class) and
+nothing more. **A consumer ignores kinds it does not know.** This is how a later release
+adds a kind without breaking a 0.2.0 reader; `ComponentStress.other_kinds` exposes them
+as plain dictionaries.
 
 ### Switch stress
 
@@ -123,6 +134,13 @@ All three lists are required and may be empty.
  "commutation_basis": "current_direction"}
 ```
 
+**The stress belongs to the position, not to the device.** Currents are the total
+current of the switch position, however the position is realised: one discrete, several
+in parallel, a power module, or a switch with a separate anti-parallel diode. The
+producer does not change when the realisation does. A consumer that parallels *n*
+devices divides the current itself; the same inverter stress serves a discrete device at
+10 kW and a module at 100 kW.
+
 **Conduction** is a table of intervals, one column per field. In an interval the current
 is linear from `i_start` to `i_end`. Outside the intervals the current is zero.
 
@@ -131,8 +149,11 @@ is linear from `i_start` to `i_end`. Outside the intervals the current is zero.
   document does not say which element carries reverse current: that depends on the
   device, which the consumer chooses.
 - `gate` (optional column, `on` or `off`, default `on`) tells whether the gate is on
-  during the interval, so that a consumer can separate channel conduction from dead-time
-  diode conduction.
+  during the interval. Together with the sign this is all a consumer needs to assign the
+  current to an element of its chosen realisation: forward current to the switch;
+  reverse current with the gate on to the channel (unipolar device) or the diode
+  (bipolar device with anti-parallel diode); reverse current with the gate off, as in a
+  dead time, to the diode.
 - Intervals are in time order and do not overlap. A linear current through zero may be
   one interval.
 
@@ -174,6 +195,10 @@ rating. Overshoot belongs here only when the producer models it.
 - `dc_bias_current` is the mean magnetising current referred to the reference winding.
   For an inductor it equals the mean winding current. It is separate because a voltage
   integral cannot carry a DC flux.
+- A winding entry may carry its own optional `flux_linkage` (same form, zero mean) where
+  its volt-seconds differ from the reference winding scaled by the turns: with
+  significant leakage, or in components with more than one flux path. 0.2.0 defines no
+  further rules for coupled or multi-phase magnetics; the field keeps the door open.
 - For a component whose flux follows a low-frequency current (an inverter filter
   inductor), the waveform over the fundamental period carries the major loop and every
   minor loop at its position on it.
@@ -209,6 +234,76 @@ a step. This form is exact for ideal-switch models and is what the simulation an
 magnetics code already use internally. Sampled data fits it directly (each sample is a
 breakpoint); a large dataset may also be attached as a `provenance.artifacts` entry.
 
+## Sets of operating points
+
+A design is judged over several operating points: sized on the worst one, scored on a
+weighted mean. A **Component Stress Set** is the ordered collection:
+
+```json
+{"kind": "component-stress-set", "schema_version": "0.2.0", "id": "stress-set.dab-10kw",
+ "weight_basis": "time",
+ "members": [
+   {"id": "member.rated",     "role": "rated",        "weight": 0.3,
+    "document": {"uri": "component-stress.json", "media_type": "application/json"}},
+   {"id": "member.half-load", "role": "partial_load", "weight": 0.7,
+    "document": {"uri": "component-stress-half-load.json", "media_type": "application/json"}}]}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `members` | In the producer's order. Each has an `id`, a `role` and either `document` (an artifact; a relative `uri` is relative to the set file) or `stress` (the document embedded) |
+| `role` | `rated`, `worst_case`, `partial_load`, `corner` (voltage corner), `mission_profile` (one bin of a profile), `other` |
+| `weight` | Relative share, 0 or more; normalised by the consumer. A member without weight is used for sizing only and takes no part in weighted means |
+| `weight_basis` | `time` or `energy`: what the weights are shares of. Required when a weight is given |
+
+Each member is a complete Component Stress document with its own operating point. All
+members of a set describe the same design, so they declare the same slots; the checker
+does not enforce this in 0.2.0.
+
+```python
+stress_set = aipe_core.load_stress_set("component-stress-set.json")
+mean_loss = stress_set.weighted_mean(lambda stress: total_loss(stress))        # scoring
+member, hottest = stress_set.worst(lambda stress: junction_temperature(stress))  # sizing
+```
+
+An Engineering State refers to a set, or to a single document, under `component_stress`.
+
+## Cost in an optimisation loop
+
+Nothing requires a file. A producer may build `ComponentStress`, `SwitchStress`,
+`Waveform` and `StressSet` objects directly, or build the dictionary and call
+`ComponentStress.from_dict`; neither validates. Validation (`aipe_core.validate`) is a
+separate step, needed once per producer at an interface, not once per candidate.
+
+Measured with CPython 3.13 on one core, for the inverter example and for the same model
+at ten times the pulse number:
+
+| | 10.05 kHz / 50 Hz (201 pulses) | 100.05 kHz / 50 Hz (2001 pulses) |
+| --- | --- | --- |
+| JSON size | 0.2 MB | 1.9 MB |
+| `dumps` / `loads` | 4 ms / 1 ms | 70 ms / about 15 ms |
+| `validate` | 65 ms | 730 ms |
+| `ComponentStress.from_dict` | 2 ms | 12 ms |
+| Device loss of one switch class (conduction and switching) | 1 ms | 6 ms |
+| `event_histogram()` | 0.1 ms | 1.3 ms |
+| `loss_profile(48, ...)` | 4 ms | 32 ms |
+| Capacitor rms / spectrum up to order 1200 | 0.4 ms / 1 s | about 4 ms / about 10 s |
+
+So the 100 kHz inverter is practical as typed objects in memory (tens of milliseconds
+per candidate and operating point) and acceptable as a 2 MB file at an interface. What
+is not practical inside a loop is validating every candidate or computing a full
+spectrum; do the first once, and ask for the few harmonic orders that matter.
+
+Values marked "about" are scaled from the first column, not measured.
+
+Above that (several hundred kilohertz on a 50 Hz fundamental) the full sequence becomes
+tens of megabytes as a file. 0.2.0 defines no reduced form for this case, on purpose: a
+thinned sequence would silently change rms values and event rates. Until a release adds
+a weight for repeated periods, a producer in that range should keep the typed objects in
+memory, write the file only at an interface that needs it, and attach the underlying
+waveform as an artifact. A consumer that only needs mean losses can reduce the sequence
+once with `event_histogram()` and the scalar methods and keep those.
+
 ## What the checker verifies
 
 `aipe_core.validate(document)` returns a list of diagnostics, empty when the document
@@ -217,7 +312,12 @@ intervals are ordered and inside the period, that events are in time order and d
 exceed `blocking_voltage`, that waveforms span the timeline, that flux linkage has zero
 mean, that every symmetry class used by a slot has exactly one stress record (and the
 reverse), that winding currents match the declared windings, that slot ids are unique,
-and that `timeline` agrees with `switching_frequency` and `output_frequency`.
+and that `timeline` agrees with `switching_frequency` and `output_frequency`. For a set
+it checks member ids, weights and every embedded document.
+
+Validation needs the optional `jsonschema` dependency
+(`pip install "aipe-core[validation]"`). Loading documents and using the typed objects
+does not.
 
 It does not check physics: it cannot tell whether currents obey Kirchhoff's laws or
 whether a soft-switching claim is true.
@@ -227,7 +327,7 @@ whether a soft-switching claim is true.
 ```python
 import aipe_core
 
-stress = aipe_core.load_component_stress("component-stress.json")   # validates first
+stress = aipe_core.load_component_stress("component-stress.json")   # validates first; validate=False skips it
 for slot, switch in stress.switches():          # every position, already time-shifted
     print(slot.id, switch.current_rms(), switch.blocking_voltage)
     p_cond = switch.conduction_loss(lambda i, gate: r_on * i * i)   # W, any v(i, Tj) law
@@ -244,7 +344,7 @@ To evaluate a loss once per class instead of once per slot, iterate
 
 ## Limits of 0.2.0
 
-- One operating point per document. A mission profile is a set of documents.
+- One operating point per document; several are a Component Stress Set.
 - Steady state only: no start-up, fault or load-step transients.
 - Switch voltage is given at events and as `blocking_voltage`, not as a waveform.
 - No weight for repeated identical switching periods; document size grows with the ratio

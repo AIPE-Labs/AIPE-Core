@@ -6,10 +6,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from jsonschema import Draft202012Validator, FormatChecker
-from referencing import Registry, Resource
-from referencing.exceptions import NoSuchResource
-
 from ._json import load
 
 CURRENT_VERSION = "0.2.0"
@@ -36,23 +32,39 @@ def schema_dir(version: str = CURRENT_VERSION) -> Path:
     raise FileNotFoundError(f"Core {version} schemas are missing from this installation")
 
 
-def _offline_only(uri: str) -> Resource:
-    raise NoSuchResource(ref=uri)
+def _jsonschema():
+    """Import the validator on first use: reading and building typed objects does not need it."""
+    try:
+        import jsonschema
+        import referencing
+        import referencing.exceptions
+    except ImportError as error:
+        raise ImportError(
+            "Validating Core documents needs the 'jsonschema' package, which is not installed. "
+            'Install it with: pip install "aipe-core[validation]" '
+            '(or pip install "jsonschema[format-nongpl]>=4.23,<5"). '
+            "Loading documents and using the typed objects works without it."
+        ) from error
+    return jsonschema, referencing
 
 
 def load_schemas(directory: Path) -> dict[str, Any]:
-    """All schemas of a directory by ``$id``; each is checked against the 2020-12 metaschema."""
-    schemas = {}
-    for path in sorted(Path(directory).glob("*.schema.json")):
-        schema = load(path)
-        Draft202012Validator.check_schema(schema)
-        schemas[schema["$id"]] = schema
-    return schemas
+    """All schemas of a directory by ``$id``."""
+    return {schema["$id"]: schema for schema in map(load, sorted(Path(directory).glob("*.schema.json")))}
 
 
-def validator_from(directory: Path, name: str) -> Draft202012Validator:
+def validator_from(directory: Path, name: str):
     """Validator for ``<name>.schema.json`` of a directory. Remote schemas are never downloaded."""
+    jsonschema, referencing = _jsonschema()
+    Draft202012Validator, FormatChecker = jsonschema.Draft202012Validator, jsonschema.FormatChecker
+    Registry, Resource = referencing.Registry, referencing.Resource
+
+    def _offline_only(uri: str):
+        raise referencing.exceptions.NoSuchResource(ref=uri)
+
     schemas = load_schemas(directory)
+    for schema in schemas.values():
+        Draft202012Validator.check_schema(schema)
     try:
         root = next(schema for uri, schema in schemas.items() if uri.endswith(f"/{name}.schema.json"))
     except StopIteration:
@@ -62,11 +74,11 @@ def validator_from(directory: Path, name: str) -> Draft202012Validator:
     )
     checker = FormatChecker()
     if not {"date-time", "uri", "uri-reference"}.issubset(checker.checkers):
-        raise ValueError("Install jsonschema[format]: JSON Schema format validators are required")
+        raise ValueError("Install jsonschema[format-nongpl]: JSON Schema format validators are required")
     return Draft202012Validator(root, registry=registry, format_checker=checker)
 
 
 @lru_cache(maxsize=None)
-def validator(name: str, version: str = CURRENT_VERSION) -> Draft202012Validator:
+def validator(name: str, version: str = CURRENT_VERSION):
     """Validator for a packaged schema, for example ``validator("component-stress")``."""
     return validator_from(schema_dir(version), name)

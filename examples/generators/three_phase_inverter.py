@@ -114,7 +114,10 @@ def build() -> dict:
         "schema_version": "0.2.0",
         "id": "stress.inverter-100kw-nominal",
         "description": "Synthetic example: ideal-switch model of a 100 kW three-phase two-level inverter. "
-                       "Not a design, a simulation or a measurement result.",
+                       "Not a design, a simulation or a measurement result. The switching frequency is "
+                       "10.05 kHz on purpose: 201 pulses per 50 Hz period, an odd multiple of three, make "
+                       "the six switch positions exactly one symmetry class. With 10 kHz (200 pulses) the "
+                       "time shifts of a third and a half period would not be whole carrier periods.",
         "topology": "three-phase-two-level-inverter",
         "operating_point": {
             "id": "operating-point.nominal",

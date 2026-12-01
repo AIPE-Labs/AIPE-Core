@@ -10,15 +10,21 @@ Added
 - Python package `aipe_core`, installable from the release tag
   (`pip install "aipe-core @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"`). It ships
   the schemas as package data and provides `load`, `dump`, `validate`, `check`,
-  `migrate_state`, the `aipe-core` command, and typed objects. Requires Python 3.10+ and
-  `jsonschema`; the package itself is pure Python (`jsonschema` brings the compiled
-  `rpds-py`, for which prebuilt wheels exist).
+  `migrate_state`, the `aipe-core` command, and typed objects. Pure Python, Python 3.10+,
+  no required dependency: loading documents and the typed objects need only the standard
+  library. Validation needs the extra `aipe-core[validation]` (`jsonschema`).
 - Component Stress document (`schemas/component-stress.schema.json`,
   [docs/component-stress.md](docs/component-stress.md)): operating point, provenance with
   method and fidelity, component slots with symmetry classes, switch conduction intervals
   and switching events, winding currents with flux linkage and DC bias, capacitor
   currents. One timeline holds both time scales: the switching period of a DC-DC
   converter or the fundamental period of an inverter.
+- Component Stress Set (`schemas/component-stress-set.schema.json`): an ordered set of
+  documents of one design at several operating points, each with a role and an optional
+  weight; `StressSet.worst` and `StressSet.weighted_mean`.
+- `slots` and `stress` accept kinds beyond switches, magnetics and capacitors; a consumer
+  ignores kinds it does not know, so a later release can add one without a breaking
+  change.
 - Worked examples generated and checked in CI: the 10 kW dual active bridge and a 100 kW
   three-phase two-level inverter (800 V DC link, 400 V, 50 Hz, 10.05 kHz), with four
   small consumer models (device loss, thermal, magnetics, capacitor) that run unchanged
@@ -37,6 +43,9 @@ Changed
 
 - Schema `$id` and `$ref` values in `schemas/` use
   `https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/`.
+- The validator dependency is `jsonschema[format-nongpl]` instead of `jsonschema[format]`
+  (also in `requirements-dev.txt`), which no longer installs the GPL-licensed `rfc3987`.
+  The same formats (`date-time`, `uri`, `uri-reference`) are checked.
 - `scripts/validate.py` is now a thin wrapper over the package. Its functions and
   diagnostics are unchanged, except that an unsupported `schema_version` is reported
   against 0.2.0.

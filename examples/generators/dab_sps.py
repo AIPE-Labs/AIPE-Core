@@ -19,7 +19,9 @@ L_SERIES = 35e-6  # total series inductance referred to the primary, H
 POWER = 10e3  # W, port 1 to port 2
 
 
-def build() -> dict:
+def build(power: float = POWER, name: str = "nominal") -> dict:
+    """Document for one output power; the default is the 10 kW benchmark point."""
+    POWER = power  # noqa: N806 - shadows the module constant for the formulas below
     period = 1.0 / F_SW
     half = period / 2
     v2p = N * V2
@@ -51,13 +53,13 @@ def build() -> dict:
     return {
         "kind": "component-stress",
         "schema_version": "0.2.0",
-        "id": "stress.dab-10kw-nominal",
+        "id": f"stress.dab-10kw-{name}",
         "description": "Synthetic example: lossless single-phase-shift model of a 10 kW dual active bridge. "
                        "Not a simulation or measurement result.",
         "topology": "dual-active-bridge",
         "operating_point": {
-            "id": "operating-point.nominal",
-            "description": "Requested nominal operating point; not a measurement.",
+            "id": f"operating-point.{name}",
+            "description": f"Requested operating point at {POWER / 1e3:g} kW; not a measurement.",
             "input_voltage": q(V1, "V"), "output_voltage": q(V2, "V"), "output_power": q(POWER, "W"),
             "switching_frequency": q(F_SW, "Hz"), "evidence_refs": []},
         "provenance": {

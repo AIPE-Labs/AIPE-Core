@@ -11,12 +11,16 @@ requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Fulong Li" }]
-dependencies = ["jsonschema[format]>=4.23,<5"]
+dependencies = []
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: OS Independent",
     "Topic :: Scientific/Engineering",
 ]
+
+[project.optional-dependencies]
+# Needed by validate(), check() and the aipe-core command; not by load() or the typed objects.
+validation = ["jsonschema[format-nongpl]>=4.23,<5"]
 
 [project.urls]
 Repository = "https://github.com/AIPE-Labs/AIPE-Core"

@@ -8,7 +8,7 @@ Common to all repositories:
 
 ```toml
 # pyproject.toml
-dependencies = ["aipe-core @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"]
+dependencies = ["aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"]
 ```
 
 ```python
@@ -17,8 +17,23 @@ errors = aipe_core.validate(document)                   # Engineering State or C
 stress = aipe_core.load_component_stress(path)          # typed, validated
 ```
 
-`aipe_core` is pure Python, needs Python 3.10 or newer and depends only on `jsonschema`
-(which brings `rpds-py`, a compiled package with prebuilt wheels for common platforms).
+`aipe_core` is pure Python and needs Python 3.10 or newer. Without the `validation`
+extra it has no dependency at all: documents load and the typed objects work, which is
+what an embedded interpreter (for example FreeCAD's) needs. The extra adds
+`jsonschema[format-nongpl]` for `validate()`; it brings `rpds-py`, a compiled package
+with prebuilt wheels for the common platforms, and no GPL-licensed package. Calling
+`validate()` without it raises an `ImportError` that names the extra.
+
+Rules every consumer follows:
+
+- Do not read `topology`. Iterate over the slots.
+- Ignore slot kinds you do not know (`document.other_kinds`); later releases add kinds.
+- The stress is that of a position. Paralleling devices or choosing a module is the
+  consumer's decision: divide the position current yourself.
+- Accept a Component Stress Set wherever you accept one document
+  (`aipe_core.load_stress_set`): size on `worst(...)`, score on `weighted_mean(...)`.
+- Validate once at your input boundary, not inside a loop
+  (`load_component_stress(path, validate=False)` for data you produced yourself).
 Two documents to test against are in the package repository:
 `examples/dab-10kw/component-stress.json` and `examples/inverter-100kw/component-stress.json`.
 A consumer is done when the same code path handles both without reading `topology`.
@@ -125,7 +140,10 @@ physics does not need the topology; only the input reading does.
 6. Screening: replace `bridges=("primary", "secondary")` and the port-voltage lookup by
    a loop over `document.switch_classes`. The voltage requirement is
    `stress.blocking_voltage`, the current requirement the class rms and peak. Report per
-   class, with `len(document.members(class_id))` devices.
+   class, with `len(document.members(class_id))` positions. The currents are position
+   totals: when one device is not enough, screening may propose *n* in parallel or a
+   module, dividing the current by *n* for the per-device loss. For a set, screen on the
+   worst member and report efficiency on the weighted mean.
 7. The junction temperature stays an argument of the evaluation; the electro-thermal
    loop belongs to AIPE-Thermal-Design.
 8. Quantities: Core 0.2.0 accepts `C`, `J/K`, `V/s`, `A/s`, `1/s`
@@ -236,7 +254,9 @@ topology-specific constant in the code path.
    | `magnetics_design` | HDF5 channel map `i_L`, `i_s`, `v_tp`, `i_m` | Stress file and a magnetic slot id |
    | `thermal_design` | `{bridge}_loss_W`, `devices_per_sink=4` | Stress file and device choice; groups from `slot.group` |
 
-5. Record the document in the Engineering State (0.2.0) under `component_stress`:
+5. Produce one document per operating point of the workflow and a Component Stress Set
+   over them (role and weight per member); pass the set between tasks. Record the set,
+   or a single document, in the Engineering State (0.2.0) under `component_stress`:
    `{"id", "operating_point_ref", "document": {"uri", "media_type": "application/json", "sha256"}, "evidence_refs"}`.
    Migrate states with `aipe_core.migrate_state`.
 6. The state extension `aipe.workflows.dab` can stay; new per-slot results should be
@@ -262,6 +282,10 @@ declare 0.2:
    port, `component-stress`.
 
 ## PCB, CAD and field-simulation repositories
+
+Code that runs inside an embedded interpreter (FreeCAD) can install `aipe-core` without
+the extra, or copy nothing at all and receive plain numbers: reading documents and the
+typed objects need only the standard library.
 
 These consume component choices rather than stress, but the slot list is what removes
 their DAB wiring: iterate `document.switch_slots`, `magnetic_slots` and

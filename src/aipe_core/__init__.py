@@ -22,6 +22,8 @@ from .stress import (
     OperatingPoint,
     Provenance,
     Slot,
+    StressSet,
+    StressSetMember,
     SwitchingEvent,
     SwitchStress,
     Winding,
@@ -33,6 +35,7 @@ from .validation import (
     validate,
     validate_component_stress,
     validate_state,
+    validate_stress_set,
 )
 from .waveform import Waveform
 
@@ -48,6 +51,8 @@ __all__ = [
     "OperatingPoint",
     "Provenance",
     "Slot",
+    "StressSet",
+    "StressSetMember",
     "SwitchStress",
     "SwitchingEvent",
     "ValidationError",
@@ -59,6 +64,7 @@ __all__ = [
     "dumps",
     "load",
     "load_component_stress",
+    "load_stress_set",
     "loads",
     "migrate_state",
     "schema_base",
@@ -66,14 +72,35 @@ __all__ = [
     "validate",
     "validate_component_stress",
     "validate_state",
+    "validate_stress_set",
     "validator",
 ]
 
 
-def load_component_stress(path: str | Path) -> ComponentStress:
-    """Read, validate and type a Component Stress file; raises :class:`ValidationError`."""
+def load_component_stress(path: str | Path, validate: bool = True) -> ComponentStress:
+    """Read and type a Component Stress file.
+
+    With ``validate=True`` (default) the document is checked first and
+    :class:`ValidationError` is raised on any diagnostic; this needs ``jsonschema``.
+    ``validate=False`` skips the check, for documents already validated or built in memory.
+    """
     document = load(path)
-    errors = validate_component_stress(document)
-    if errors:
-        raise ValidationError(errors)
+    if validate:
+        check(document)
     return ComponentStress.from_dict(document)
+
+
+def load_stress_set(path: str | Path, validate: bool = True) -> StressSet:
+    """Read a Component Stress Set; members given by reference are read relative to the file."""
+    path = Path(path)
+    document = load(path)
+    if validate:
+        check(document)
+
+    def resolve(artifact):
+        member = load(path.parent / artifact["uri"])
+        if validate:
+            check(member)
+        return member
+
+    return StressSet.from_dict(document, resolve)

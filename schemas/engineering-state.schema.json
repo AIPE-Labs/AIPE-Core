@@ -84,7 +84,7 @@
       }
     },
     "component_stress": {
-      "description": "References to Component Stress documents produced for this state's operating points.",
+      "description": "References to Component Stress documents or Component Stress Sets produced for this state.",
       "type": "array",
       "items": {
         "type": "object",

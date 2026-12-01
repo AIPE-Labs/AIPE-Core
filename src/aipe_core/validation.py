@@ -22,16 +22,21 @@ class ValidationError(ValueError):
 
 
 def document_kind(document: Any) -> str:
-    """``"component-stress"`` or ``"engineering-state"``."""
-    if isinstance(document, dict) and document.get("kind") == "component-stress":
-        return "component-stress"
-    return "engineering-state"
+    """``"component-stress"``, ``"component-stress-set"`` or ``"engineering-state"``."""
+    kind = document.get("kind") if isinstance(document, dict) else None
+    return kind if kind in ("component-stress", "component-stress-set") else "engineering-state"
 
 
 def validate(document: Any) -> list[str]:
-    """Diagnostics for any Core document; an empty list means it conforms."""
-    if document_kind(document) == "component-stress":
+    """Diagnostics for any Core document; an empty list means it conforms.
+
+    Needs the optional ``jsonschema`` dependency (``pip install "aipe-core[validation]"``).
+    """
+    kind = document_kind(document)
+    if kind == "component-stress":
         return validate_component_stress(document)
+    if kind == "component-stress-set":
+        return validate_stress_set(document)
     return validate_state(document)
 
 
@@ -224,8 +229,9 @@ def validate_component_stress(document: Any) -> list[str]:
             errors.append("$.timeline: a periodic timeline must span whole periods of operating_point.output_frequency")
 
     seen: set[str] = set()
-    for category in ("switches", "magnetics", "capacitors"):
-        slots, records = document["slots"][category], document["stress"][category]
+    # Kinds beyond switches, magnetics and capacitors get the generic slot checks only.
+    for category in dict.fromkeys([*document["slots"], *document["stress"]]):
+        slots, records = document["slots"].get(category, []), document["stress"].get(category, [])
         classes: dict[str, list[dict[str, Any]]] = {}
         for index, slot in enumerate(slots):
             if slot["id"] in seen:
@@ -250,8 +256,29 @@ def validate_component_stress(document: Any) -> list[str]:
                 _check_switch(record, period, path, errors)
             elif category == "magnetics":
                 _check_magnetic(record, members, period, path, errors)
-            else:
+            elif category == "capacitors":
                 _check_capacitor(record, period, path, errors)
+    return errors
+
+
+def validate_stress_set(document: Any) -> list[str]:
+    """Diagnostics for a Component Stress Set; embedded member documents are checked too."""
+    errors = _schema_errors(validator("component-stress-set", "0.2.0"), document)
+    if errors:
+        return errors
+    errors = [f"{path}: number must be finite" for path in non_finite_paths(document)]
+    seen: set[str] = set()
+    for index, member in enumerate(document["members"]):
+        if member["id"] in seen:
+            errors.append(f"Duplicate member id: {member['id']}")
+        seen.add(member["id"])
+        if "stress" in member:
+            errors += [f"$.members[{index}].stress: {error}" for error in validate_component_stress(member["stress"])]
+    weights = [member["weight"] for member in document["members"] if "weight" in member]
+    if weights and "weight_basis" not in document:
+        errors.append("$: weight_basis is required when a member has a weight")
+    if weights and sum(weights) <= 0:
+        errors.append("$.members: the weights must not all be zero")
     return errors
 
 
@@ -285,17 +312,21 @@ def _check_magnetic(record, members, period, path, errors):
     given = sorted(w["winding"] for w in record["windings"])
     if given != declared[0]:
         errors.append(f"{path}: winding currents {given} do not match the slot windings {declared[0]}")
-    for index, winding in enumerate(record["windings"]):
-        _check_waveform(winding["current"], period, f"{path}.windings[{index}].current", errors)
     excitation = record["excitation"]
     if excitation["reference_winding"] not in declared[0]:
         errors.append(f"{path}.excitation: unknown reference winding {excitation['reference_winding']}")
-    flux = excitation["flux_linkage"]
-    if _check_waveform(flux, period, f"{path}.excitation.flux_linkage", errors):
+    fluxes = [(f"{path}.excitation.flux_linkage", excitation["flux_linkage"])]
+    for index, winding in enumerate(record["windings"]):
+        _check_waveform(winding["current"], period, f"{path}.windings[{index}].current", errors)
+        if "flux_linkage" in winding:
+            fluxes.append((f"{path}.windings[{index}].flux_linkage", winding["flux_linkage"]))
+    for flux_path, flux in fluxes:
+        if not _check_waveform(flux, period, flux_path, errors):
+            continue
         time, values = flux["time"]["values"], flux["value"]["values"]
         mean = sum(0.5 * (values[k] + values[k + 1]) * (time[k + 1] - time[k]) for k in range(len(time) - 1)) / period
         if abs(mean) > 1e-6 * max(abs(v) for v in values):
-            errors.append(f"{path}.excitation.flux_linkage: mean must be zero; a bias goes in dc_bias_current")
+            errors.append(f"{flux_path}: mean must be zero; a bias goes in dc_bias_current")
 
 
 def _check_capacitor(record, period, path, errors):

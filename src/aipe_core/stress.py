@@ -246,6 +246,7 @@ class MagneticStress:
     flux_linkage: Waveform
     dc_bias_current: float
     provenance: Provenance
+    winding_flux_linkages: dict[str, Waveform] = field(default_factory=dict)  # only where a producer gives them
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], period: float, provenance: Provenance) -> "MagneticStress":
@@ -255,7 +256,9 @@ class MagneticStress:
         return cls(data["symmetry_class"], period,
                    {w["winding"]: Waveform.from_dict(w["current"]) for w in data["windings"]},
                    excitation["reference_winding"], Waveform.from_dict(excitation["flux_linkage"]),
-                   float(excitation["dc_bias_current"]["value"]), provenance)
+                   float(excitation["dc_bias_current"]["value"]), provenance,
+                   {w["winding"]: Waveform.from_dict(w["flux_linkage"]) for w in data["windings"]
+                    if "flux_linkage" in w})
 
     def volt_seconds_peak_to_peak(self) -> float:
         """Peak-to-peak flux linkage of the reference winding in V*s; B_pp = this / (N A_e)."""
@@ -265,7 +268,8 @@ class MagneticStress:
         return MagneticStress(self.symmetry_class, self.period,
                               {k: w.shifted(delay) for k, w in self.winding_currents.items()},
                               self.reference_winding, self.flux_linkage.shifted(delay),
-                              self.dc_bias_current, self.provenance)
+                              self.dc_bias_current, self.provenance,
+                              {k: w.shifted(delay) for k, w in self.winding_flux_linkages.items()})
 
 
 @dataclass(frozen=True)
@@ -365,6 +369,8 @@ class ComponentStress:
     switch_classes: dict[str, SwitchStress] = field(repr=False)
     magnetic_classes: dict[str, MagneticStress] = field(repr=False)
     capacitor_classes: dict[str, CapacitorStress] = field(repr=False)
+    # Slot kinds this release does not define, as raw dictionaries: {"kind": {"slots": [...], "stress": [...]}}
+    other_kinds: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict, repr=False)
 
     @classmethod
     def from_dict(cls, document: dict[str, Any]) -> "ComponentStress":
@@ -386,6 +392,9 @@ class ComponentStress:
                               for s in stress["magnetics"]},
             capacitor_classes={s["symmetry_class"]: CapacitorStress.from_dict(s, period, provenance)
                                for s in stress["capacitors"]},
+            other_kinds={kind: {"slots": slots.get(kind, []), "stress": stress.get(kind, [])}
+                         for kind in dict.fromkeys([*slots, *stress])
+                         if kind not in ("switches", "magnetics", "capacitors")},
         )
 
     def switches(self) -> Iterator[tuple[Slot, SwitchStress]]:
@@ -405,3 +414,57 @@ class ComponentStress:
         """The slots that share one stress record."""
         return tuple(s for s in (*self.switch_slots, *self.magnetic_slots, *self.capacitor_slots)
                      if s.symmetry_class == symmetry_class)
+
+
+@dataclass(frozen=True)
+class StressSetMember:
+    id: str
+    role: str
+    stress: ComponentStress
+    weight: float | None = None
+    description: str | None = None
+
+
+@dataclass(frozen=True)
+class StressSet:
+    """Component Stress of one design at several operating points, in the producer's order.
+
+    An optimiser builds it in memory from typed members; ``from_dict`` reads the document
+    form. Sizing uses :meth:`worst`, scoring uses :meth:`weighted_mean`.
+    """
+
+    id: str
+    members: tuple[StressSetMember, ...]
+    weight_basis: str | None = None
+
+    @classmethod
+    def from_dict(cls, document: dict[str, Any],
+                  resolve: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> "StressSet":
+        """``resolve`` turns a member's ``document`` artifact into a Component Stress dictionary."""
+        members = []
+        for member in document["members"]:
+            if "stress" in member:
+                raw = member["stress"]
+            elif resolve is None:
+                raise ValueError(f"Member {member['id']} is a reference; pass resolve= or use load_stress_set")
+            else:
+                raw = resolve(member["document"])
+            members.append(StressSetMember(member["id"], member["role"], ComponentStress.from_dict(raw),
+                                           member.get("weight"), member.get("description")))
+        return cls(document["id"], tuple(members), document.get("weight_basis"))
+
+    def member(self, role: str) -> StressSetMember:
+        """The first member with this role."""
+        return next(m for m in self.members if m.role == role)
+
+    def weighted_mean(self, value: Callable[[ComponentStress], float]) -> float:
+        """Mean of ``value(stress)`` over the members that have a weight."""
+        weighted = [(m.weight, value(m.stress)) for m in self.members if m.weight]
+        total = sum(weight for weight, _ in weighted)
+        if total <= 0:
+            raise ValueError("No member of the set has a positive weight")
+        return sum(weight * result for weight, result in weighted) / total
+
+    def worst(self, value: Callable[[ComponentStress], float]) -> tuple[StressSetMember, float]:
+        """The member with the largest ``value(stress)`` and that value, over all members."""
+        return max(((m, value(m.stress)) for m in self.members), key=lambda pair: pair[1])

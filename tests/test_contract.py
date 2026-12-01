@@ -185,6 +185,7 @@ class CompatibilityTests(unittest.TestCase):
 
     def test_current_schema_ids_follow_the_release(self):
         directory = aipe_core.schema_dir()
+        self.assertEqual(len(list(directory.glob("*.schema.json"))), 16)
         for path in directory.glob("*.schema.json"):
             self.assertEqual(load_json(path)["$id"], aipe_core.schema_base() + path.name)
             self.assertNotIn("v0.1.0", path.read_text(encoding="utf-8"))

@@ -27,7 +27,7 @@ topology model, solver, device data or agent.
 ## Commands
 
 ```sh
-python -m pip install -e .
+python -m pip install -e ".[validation]"
 python -m unittest discover -s tests -v
 python examples/generate.py --check
 python examples/consumers.py examples/dab-10kw/component-stress.json examples/inverter-100kw/component-stress.json
@@ -39,8 +39,10 @@ aipe-core validate examples/*/*.json
 - A released schema is immutable. A change of shape needs a new version, a new `$id`
   base, a frozen copy of the previous release under `src/aipe_core/schemas/`, a
   migration function with tests, and a changelog entry.
-- Keep the package light: Python 3.10+, pure Python, `jsonschema` as the only direct dependency
-  (it brings `rpds-py`, a compiled wheel available for the common platforms).
+- Keep the package light: Python 3.10+, pure Python, no required dependency. `jsonschema`
+  is imported only when something is validated (extra `validation`); loading documents
+  and the typed objects must keep working without it. Do not add a GPL-licensed
+  dependency (use `jsonschema[format-nongpl]`, not `[format]`).
 - Topology models do not belong here. The generators under `examples/` are fixtures for
   the contract; real models live in AIPE-Electrical-Design.
 - The example files are generated. Change the generator, run `python examples/generate.py`

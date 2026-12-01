@@ -164,5 +164,8 @@ class Waveform:
                 values.append(a)
             time.append(t1)
             values.append(b)
+        # Rounding in t + delay must not push an instant outside the period or out of order.
+        for k in range(len(time)):
+            time[k] = min(period, max(time[k], time[k - 1] if k else 0.0))
         time[0], time[-1] = 0.0, period
         return Waveform(tuple(time), tuple(values), self.unit)

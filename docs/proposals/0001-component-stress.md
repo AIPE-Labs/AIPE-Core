@@ -30,11 +30,17 @@ instant is a step. This is the JSON waveform layout Magnetics-Design already rea
 is exact for ideal-switch models. Symmetric positions share one stress record: a member
 of a symmetry class sees the class record delayed by its `time_shift`.
 
+Around this document: a **Component Stress Set** orders several documents of one design
+(rated, worst case, partial load, corners, mission-profile bins) with a role and an
+optional weight per member. The stress is that of a switch *position*, whatever realises
+it. `slots` and `stress` accept further kinds that a consumer ignores when it does not
+know them, so that conductors, filters or sensors can be added without a breaking change.
+
 The Python package `aipe_core` ships the schemas (0.1.0 frozen and 0.2.0), `load`,
 `dump`, `validate`, `migrate_state`, and typed objects (`ComponentStress`, `Waveform`,
 `SwitchStress`, `MagneticStress`, `CapacitorStress`) with the reductions consumers need
 (rms, mean, peak, harmonics, integrals of a loss function over conduction, event lists).
-Only direct dependency: `jsonschema`.
+It has no required dependency; validation needs the optional `jsonschema` extra.
 
 ## The two time scales
 

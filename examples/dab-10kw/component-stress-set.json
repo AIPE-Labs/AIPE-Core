@@ -1,0 +1,35 @@
+{
+  "kind": "component-stress-set",
+  "schema_version": "0.2.0",
+  "id": "stress-set.dab-10kw",
+  "description": "Synthetic example: the 10 kW DAB at rated and at half load. The weights are arbitrary shares of operating time, chosen to exercise the format.",
+  "weight_basis": "time",
+  "members": [
+    {
+      "id": "member.rated",
+      "description": "10 kW, also the sizing point",
+      "role": "rated",
+      "weight": 0.3,
+      "document": {
+        "uri": "component-stress.json",
+        "media_type": "application/json",
+        "sha256": "3b8a2a66ef2829b55afc542c28a1e168407d74f6e41a294150532839a6dee4a2",
+        "size_bytes": 11351,
+        "role": "component-stress"
+      }
+    },
+    {
+      "id": "member.half-load",
+      "description": "5 kW",
+      "role": "partial_load",
+      "weight": 0.7,
+      "document": {
+        "uri": "component-stress-half-load.json",
+        "media_type": "application/json",
+        "sha256": "3a3e0b44a13acbfe115cd8a74b738a5c973922249aca1637c55c4e1040c479c4",
+        "size_bytes": 11534,
+        "role": "component-stress"
+      }
+    }
+  ]
+}

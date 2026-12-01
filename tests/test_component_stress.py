@@ -4,6 +4,7 @@ import contextlib
 import copy
 import io
 import math
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,24 +15,27 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "examples"), str(ROOT / "examples"
 
 import common  # noqa: E402
 import consumers  # noqa: E402
-import dab_sps  # noqa: E402
+import dab_sps  # noqa: E402,F401
+import generate  # noqa: E402
 import three_phase_inverter as inverter  # noqa: E402
 
 import aipe_core  # noqa: E402
-from aipe_core import ComponentStress, SwitchStress, Waveform  # noqa: E402
+from aipe_core import ComponentStress, ConductionInterval, SwitchingEvent, SwitchStress, Waveform  # noqa: E402
 from aipe_core.cli import main as cli  # noqa: E402
 
 DAB = ROOT / "examples/dab-10kw/component-stress.json"
 INVERTER = ROOT / "examples/inverter-100kw/component-stress.json"
+DAB_SET = ROOT / "examples/dab-10kw/component-stress-set.json"
 
 
 class ExampleTests(unittest.TestCase):
     def test_committed_examples_are_what_the_generators_produce(self):
-        for path, build in ((DAB, dab_sps.build), (INVERTER, inverter.build)):
-            with self.subTest(path=path.name):
+        self.assertEqual(len(generate.TARGETS), 4)
+        for name, build in generate.TARGETS.items():
+            with self.subTest(name=name):
                 document = build()
                 self.assertEqual(aipe_core.validate(document), [])
-                self.assertEqual(path.read_text(encoding="utf-8"), aipe_core.dumps(document))
+                self.assertEqual((ROOT / "examples" / name).read_text(encoding="utf-8"), aipe_core.dumps(document))
                 self.assertEqual(aipe_core.loads(aipe_core.dumps(document)), document)
 
     def test_dab_reproduces_the_electrical_design_benchmark(self):
@@ -160,6 +164,135 @@ class ConsumerTests(unittest.TestCase):
         self.assertFalse(any("time" in row for row in histogram))
 
 
+class StressSetTests(unittest.TestCase):
+    def setUp(self):
+        self.document = aipe_core.load(DAB_SET)
+
+    def assertInvalid(self, text):
+        errors = aipe_core.validate(self.document)
+        self.assertTrue(any(text in error for error in errors), errors)
+
+    def test_sizing_on_the_worst_member_and_scoring_on_the_weighted_mean(self):
+        stress_set = aipe_core.load_stress_set(DAB_SET)
+        self.assertEqual([(m.id, m.role, m.weight) for m in stress_set.members],
+                         [("member.rated", "rated", 0.3), ("member.half-load", "partial_load", 0.7)])
+        self.assertEqual(stress_set.weight_basis, "time")
+
+        def primary_rms(stress):
+            return stress.switch_classes["class.primary-bridge-switch"].current_rms()
+
+        rated, half = (primary_rms(m.stress) for m in stress_set.members)
+        self.assertLess(half, rated)
+        self.assertAlmostEqual(stress_set.weighted_mean(primary_rms), 0.3 * rated + 0.7 * half)
+        member, value = stress_set.worst(primary_rms)
+        self.assertEqual((member.id, value), ("member.rated", rated))
+        self.assertIs(stress_set.member("partial_load"), stress_set.members[1])
+        self.assertEqual(stress_set.members[1].stress.operating_point.output_power, 5000)
+
+    def test_members_can_be_embedded(self):
+        with self.assertRaises(ValueError):
+            aipe_core.StressSet.from_dict(self.document)  # references need a resolver
+        for member in self.document["members"]:
+            member["stress"] = aipe_core.load(DAB_SET.parent / member.pop("document")["uri"])
+        self.assertEqual(aipe_core.validate(self.document), [])
+        self.assertEqual(len(aipe_core.StressSet.from_dict(self.document).members), 2)
+        self.document["members"][1]["stress"]["timeline"]["switching_periods"] = 2
+        self.assertInvalid("$.members[1].stress: $.timeline")
+
+    def test_negative_cases(self):
+        self.document["members"][1]["id"] = "member.rated"
+        self.assertInvalid("Duplicate member id")
+        del self.document["weight_basis"]
+        self.assertInvalid("weight_basis is required")
+        self.document["weight_basis"] = "time"
+        for member in self.document["members"]:
+            member["weight"] = 0
+        self.assertInvalid("must not all be zero")
+        self.document["members"][0]["role"] = "favourite"
+        self.assertInvalid("is not one of")
+        self.document["members"][0]["role"] = "rated"
+        self.document["members"][0]["stress"] = aipe_core.load(DAB)
+        self.assertInvalid("valid under each of")  # embedded and referenced at once
+        del self.document["members"][0]["document"], self.document["members"][0]["stress"]
+        self.assertInvalid("valid under any of")
+
+    def test_weights_are_optional(self):
+        for member in self.document["members"]:
+            del member["weight"]
+        del self.document["weight_basis"]
+        self.assertEqual(aipe_core.validate(self.document), [])
+        stress_set = aipe_core.StressSet.from_dict(self.document, lambda a: aipe_core.load(DAB_SET.parent / a["uri"]))
+        with self.assertRaises(ValueError):
+            stress_set.weighted_mean(lambda stress: 1.0)
+
+
+class ExtensibilityTests(unittest.TestCase):
+    def setUp(self):
+        self.document = aipe_core.load(DAB)
+
+    def test_unknown_slot_kinds_are_carried_and_ignored(self):
+        before = consumers.report(str(DAB))
+        self.document["slots"]["conductors"] = [
+            {"id": "conductor.dc-bus", "symmetry_class": "class.dc-bus", "anything": {"a later release": "defines"}}]
+        self.document["stress"]["conductors"] = [{"symmetry_class": "class.dc-bus", "current_rms": {"value": 13, "unit": "A"}}]
+        self.assertEqual(aipe_core.validate(self.document), [])
+        typed = ComponentStress.from_dict(self.document)
+        self.assertEqual(list(typed.other_kinds), ["conductors"])
+        self.assertEqual(typed.other_kinds["conductors"]["slots"][0]["id"], "conductor.dc-bus")
+        self.assertEqual(len(list(typed.switches())), 8)
+        with tempfile.TemporaryDirectory() as temp:
+            aipe_core.dump(self.document, Path(temp) / "extended.json")
+            self.assertEqual(consumers.report(str(Path(temp) / "extended.json")), before)
+        self.document["stress"]["conductors"] = []
+        self.assertTrue(any("class.dc-bus needs exactly one" in e for e in aipe_core.validate(self.document)))
+        self.document["slots"]["conductors"][0]["id"] = "switch.s1"
+        self.assertTrue(any("Duplicate slot id" in e for e in aipe_core.validate(self.document)))
+        self.document["slots"]["Bad Kind"] = []
+        self.assertTrue(aipe_core.validate(self.document))
+
+    def test_flux_linkage_may_be_given_per_winding(self):
+        record = self.document["stress"]["magnetics"][1]
+        flux = copy.deepcopy(record["excitation"]["flux_linkage"])
+        flux["value"]["values"] = [0.5 * v for v in flux["value"]["values"]]
+        record["windings"][1]["flux_linkage"] = flux
+        self.assertEqual(aipe_core.validate(self.document), [])
+        typed = ComponentStress.from_dict(self.document).magnetic_classes["class.transformer"]
+        self.assertEqual(list(typed.winding_flux_linkages), ["winding.secondary"])
+        self.assertAlmostEqual(typed.winding_flux_linkages["winding.secondary"].peak_to_peak(), 0.002)
+        self.assertEqual(list(typed.shifted(1e-6).winding_flux_linkages), ["winding.secondary"])
+        flux["value"]["values"][0] += 1e-3
+        self.assertTrue(any("windings[1].flux_linkage: mean must be zero" in e for e in aipe_core.validate(self.document)))
+
+    def test_typed_objects_are_built_in_memory_without_a_document(self):
+        provenance = aipe_core.Provenance("analytical", "ideal_switching", "tool.optimiser", "1")
+        stress = SwitchStress(
+            "class.x", 1e-5, 800.0,
+            (ConductionInterval(0.0, 5e-6, -10.0, 10.0),),
+            (SwitchingEvent(0.0, "turn_on", 800.0, -10.0, "soft"), SwitchingEvent(5e-6, "turn_off", 800.0, 10.0, "hard")),
+            "current_direction", provenance)
+        self.assertAlmostEqual(stress.current_rms(), 10 / math.sqrt(6))
+        self.assertAlmostEqual(stress.switching_loss(lambda e: 0.0 if e.commutation == "soft" else 1e-4), 10.0)
+
+    def test_reading_works_without_jsonschema_and_validation_says_what_to_install(self):
+        code = (
+            "import sys\n"
+            "sys.modules['jsonschema'] = None\n"  # makes 'import jsonschema' raise ImportError
+            "import aipe_core\n"
+            f"stress = aipe_core.load_component_stress({str(INVERTER)!r}, validate=False)\n"
+            "assert round(stress.switch_classes['class.bridge-switch'].current_rms()) == 114\n"
+            f"stress_set = aipe_core.load_stress_set({str(DAB_SET)!r}, validate=False)\n"
+            "assert len(stress_set.members) == 2\n"
+            "aipe_core.migrate_state({'schema_version': '0.1.0'})\n"
+            "try:\n"
+            "    aipe_core.validate({'kind': 'component-stress'})\n"
+            "except ImportError as error:\n"
+            "    assert 'aipe-core[validation]' in str(error), error\n"
+            "    print('clear message')\n")
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                env={"PYTHONPATH": str(ROOT / "src")})
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "clear message"), result.stderr)
+
+
 class WaveformTests(unittest.TestCase):
     def test_reductions_of_a_triangle_and_a_square(self):
         triangle = Waveform((0.0, 0.25, 0.75, 1.0), (0.0, 1.0, -1.0, 0.0), "A")
@@ -183,6 +316,12 @@ class WaveformTests(unittest.TestCase):
         for t in (0.05, 0.3, 0.5, 0.9):
             self.assertAlmostEqual(moved.at(t + 0.35), wave.at(t))
         self.assertIs(wave.shifted(1.0), wave)
+        for document in (DAB, INVERTER):  # every delay used by the examples, and awkward ones
+            typed = aipe_core.load_component_stress(document, validate=False)
+            for _, magnetic in typed.magnetics():
+                current = next(iter(magnetic.winding_currents.values()))
+                for fraction in (1e-6 / typed.period, 1 / 3, 0.1, 0.7, 1 - 1e-12):
+                    self.assertAlmostEqual(current.shifted(fraction * typed.period).rms(), current.rms(), places=6)
         self.assertEqual(Waveform.from_dict(wave.to_dict()), wave)
         for bad in (((0.0, 1.0), (1.0,)), ((0.1, 1.0), (0.0, 0.0)), ((0.0, 0.5, 0.2, 1.0), (0, 0, 0, 0))):
             with self.assertRaises(ValueError):

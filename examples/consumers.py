@@ -175,6 +175,7 @@ PARTS = {
         "core": ToyCore(30, 3e-3, 1.2e-3, 2.0, 1.4, 2.5, 0.001),
         "capacitor": {"capacitance": 1.5e-3, "esr": 0.002}},
 }
+PARTS["stress.dab-10kw-half-load"] = PARTS["stress.dab-10kw-nominal"]  # same design, other operating point
 
 
 def report(path: str) -> dict[str, dict[str, float]]:

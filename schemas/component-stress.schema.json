@@ -256,7 +256,39 @@
         "magnetics",
         "capacitors"
       ],
-      "additionalProperties": false
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            },
+            "symmetry_class": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            },
+            "time_shift": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/time_offset"
+            },
+            "group": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id",
+            "symmetry_class"
+          ]
+        }
+      },
+      "description": "Component positions by kind. switches, magnetics and capacitors are defined by this release; a later release or an extension may add kinds (for example conductors or filters). A consumer ignores kinds it does not know.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
     },
     "stress": {
       "type": "object",
@@ -424,7 +456,8 @@
               "switching",
               "commutation_basis"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Stress of a switch position, not of a device: currents are the total of the position, however it is realised (one discrete, paralleled discretes, a power module, a switch with a separate anti-parallel diode)."
           }
         },
         "magnetics": {
@@ -503,6 +536,10 @@
                     },
                     "current": {
                       "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/current_waveform"
+                    },
+                    "flux_linkage": {
+                      "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/flux_linkage_waveform",
+                      "description": "Optional: integral of this winding's own voltage with zero mean, where it differs from the reference winding scaled by the turns (leakage, several flux paths)."
                     }
                   },
                   "required": [
@@ -669,7 +706,24 @@
         "magnetics",
         "capacitors"
       ],
-      "additionalProperties": false
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "symmetry_class": {
+              "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/id"
+            }
+          },
+          "required": [
+            "symmetry_class"
+          ]
+        }
+      },
+      "description": "Stress records by kind, one per symmetry class of the slots of that kind. Unknown kinds are ignored by a consumer.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
     },
     "extensions": {
       "$ref": "https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/common.schema.json#/$defs/extensions"

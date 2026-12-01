@@ -23,6 +23,8 @@ AIPE repositories and declare their capabilities to
   capacitor currents, each with provenance and fidelity
 - One representation for both time scales: a DC-DC switching period and an inverter
   fundamental period are the same document shape
+- Component Stress Sets: several operating points of one design with roles and weights,
+  for sizing on the worst point and scoring on a weighted mean
 - Engineering State schema covering project, requirements, architecture, converter,
   semiconductors, magnetics, passives, control, thermal, simulation, validation and
   evidence
@@ -32,17 +34,21 @@ AIPE repositories and declare their capabilities to
 
 ## Installation
 
-Python 3.10 or newer. The only dependency is the open-source `jsonschema` validator;
-nothing needs a network connection, account or commercial software after installation.
+Python 3.10 or newer. The only dependency is the open-source `jsonschema` validator,
+and it is optional; nothing needs a network connection, account or commercial software
+after installation.
 
 ```sh
-python -m pip install "aipe-core @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"
+python -m pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"
 ```
+
+Without `[validation]` the package has no dependency: documents load and the typed
+objects work, only `validate()` is unavailable.
 
 From a checkout, for development:
 
 ```sh
-python -m pip install -e .
+python -m pip install -e ".[validation]"
 ```
 
 ## Usage

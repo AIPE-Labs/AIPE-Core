@@ -6,7 +6,7 @@
   "topology": "dual-active-bridge",
   "operating_point": {
     "id": "operating-point.nominal",
-    "description": "Requested nominal operating point; not a measurement.",
+    "description": "Requested operating point at 10 kW; not a measurement.",
     "input_voltage": {
       "value": 800.0,
       "unit": "V"

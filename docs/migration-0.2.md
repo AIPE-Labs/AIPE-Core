@@ -11,15 +11,16 @@
 
 | Area | 0.1.0 | 0.2.0 |
 | --- | --- | --- |
-| Use from Python | Load `scripts/validate.py` by path from a checkout | `pip install "aipe-core @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"`, then `import aipe_core` |
+| Use from Python | Load `scripts/validate.py` by path from a checkout | `pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"`, then `import aipe_core` |
+| Validator dependency | `jsonschema[format]` (pulls the GPL-licensed `rfc3987`) | `jsonschema[format-nongpl]`, as the optional extra `validation`; the same formats are checked |
 | Schemas | `schemas/*.schema.json` in the repository | The same files, also shipped inside the package: `aipe_core.schema_dir("0.2.0")` and, frozen, `aipe_core.schema_dir("0.1.0")` |
 | Schema `$id` base | `https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/` | `https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/` |
 | Engineering State `schema_version` | `0.1.0` | `0.2.0` (0.1.0 still accepted by the validator) |
 | Units of a generic quantity | 19 | 32: adds `C`, `V*s`, `J/K`, `V/s`, `A/s`, `1/s`, `A/m`, `A/m^2`, `W/m^2/K`, `W/m^3`, `J/m^3`, `H/m`, `Ohm*m` |
 | Operating point | DC quantities | Optional `output_frequency`, `output_phase_count`, `displacement_angle` |
 | Artifact | `uri`, `media_type`, `sha256`, `description` | Optional `size_bytes`, `role` |
-| Engineering State | | Optional `component_stress`: references to Component Stress documents |
-| New document | | Component Stress, see [component-stress.md](component-stress.md) |
+| Engineering State | | Optional `component_stress`: references to Component Stress documents or sets |
+| New documents | | Component Stress and Component Stress Set, see [component-stress.md](component-stress.md) |
 | Command line | `python scripts/validate.py FILE` | The same, and `aipe-core validate FILE...`, `aipe-core migrate IN OUT` after installation |
 
 ## Engineering State
