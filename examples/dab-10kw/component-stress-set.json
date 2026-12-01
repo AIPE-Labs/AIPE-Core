@@ -13,8 +13,8 @@
       "document": {
         "uri": "component-stress.json",
         "media_type": "application/json",
-        "sha256": "3b8a2a66ef2829b55afc542c28a1e168407d74f6e41a294150532839a6dee4a2",
-        "size_bytes": 11351,
+        "sha256": "2f8d95eeb2023ebe07a485378abf97c869f8aa3519de454c74133dbc7ef514fb",
+        "size_bytes": 11027,
         "role": "component-stress"
       }
     },
@@ -26,8 +26,8 @@
       "document": {
         "uri": "component-stress-half-load.json",
         "media_type": "application/json",
-        "sha256": "3a3e0b44a13acbfe115cd8a74b738a5c973922249aca1637c55c4e1040c479c4",
-        "size_bytes": 11534,
+        "sha256": "8d3bcafaaf27d5c4c16c6292f84a67a64d9844a8d481c9e67e69db75f108aa59",
+        "size_bytes": 11210,
         "role": "component-stress"
       }
     }

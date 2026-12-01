@@ -22,6 +22,9 @@ Added
 - Component Stress Set (`schemas/component-stress-set.schema.json`): an ordered set of
   documents of one design at several operating points, each with a role and an optional
   weight; `StressSet.worst` and `StressSet.weighted_mean`.
+- `to_dict` on `ComponentStress`, `StressSet` and their parts; `dump` and `dumps` accept
+  the typed objects, so a producer builds objects and never assembles a dictionary by
+  hand. Reading and writing the example files gives the same bytes.
 - `slots` and `stress` accept kinds beyond switches, magnetics and capacitors; a consumer
   ignores kinds it does not know, so a later release can add one without a breaking
   change.

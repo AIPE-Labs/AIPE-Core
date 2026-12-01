@@ -38,6 +38,84 @@ class ExampleTests(unittest.TestCase):
                 self.assertEqual((ROOT / "examples" / name).read_text(encoding="utf-8"), aipe_core.dumps(document))
                 self.assertEqual(aipe_core.loads(aipe_core.dumps(document)), document)
 
+    def test_typed_objects_write_the_document_they_were_read_from(self):
+        for name in generate.TARGETS:
+            with self.subTest(name=name):
+                path = ROOT / "examples" / name
+                document = aipe_core.load(path)
+                if document["kind"] == "component-stress-set":
+                    typed = aipe_core.load_stress_set(path)
+                    again = aipe_core.StressSet.from_dict(typed.to_dict(), lambda a: aipe_core.load(path.parent / a["uri"]))
+                else:
+                    typed = ComponentStress.from_dict(document)
+                    again = ComponentStress.from_dict(typed.to_dict())
+                self.assertEqual(typed.to_dict(), document)
+                self.assertEqual(aipe_core.dumps(typed), path.read_text(encoding="utf-8"))  # same key order too
+                self.assertEqual(again, typed)
+
+    def test_to_dict_keeps_optional_content_and_states_its_normalisations(self):
+        document = aipe_core.load(DAB)
+        document["extensions"] = {"example.note": {"a": 1}}
+        document["timeline"]["periodic"] = False
+        document["provenance"]["artifacts"] = [{"uri": "waveforms.h5", "media_type": "application/x-hdf5"}]
+        document["provenance"]["created_at"] = "2026-12-01T00:00:00Z"
+        document["operating_point"]["ambient_temperature"] = {"value": 313.15, "unit": "K"}
+        document["operating_point"]["extensions"] = {"example.op": {}}
+        switch, magnetic, capacitor = (document["stress"][k][0] for k in ("switches", "magnetics", "capacitors"))
+        switch["conduction"]["gate"] = ["off", "on"]
+        switch["provenance"] = {"method": "simulated", "fidelity": "detailed_switching",
+                                "producer": {"id": "tool.spice", "version": "1"}}
+        switch["extensions"] = {"example.switch": {"b": 2}}
+        magnetic["windings"][0]["flux_linkage"] = copy.deepcopy(magnetic["excitation"]["flux_linkage"])
+        capacitor["voltage"]["ripple_peak_to_peak"] = {"value": 0.2, "unit": "V"}
+        capacitor["current_spectrum"] = {"frequency": {"unit": "Hz", "values": [2e5]}, "rms": {"unit": "A", "values": [2.5]}}
+        document["slots"]["capacitors"][0]["capacitance"] = {"value": 4e-5, "unit": "F"}
+        document["slots"]["capacitors"][0]["extensions"] = {"example.slot": {}}
+        document["slots"]["conductors"] = [{"id": "conductor.bus", "symmetry_class": "class.bus", "free": [1, 2]}]
+        document["stress"]["conductors"] = [{"symmetry_class": "class.bus", "free": "form"}]
+        self.assertEqual(aipe_core.validate(document), [])
+        written = ComponentStress.from_dict(document).to_dict()
+        self.assertEqual(written, document)
+        self.assertEqual(aipe_core.validate(written), [])
+        # the three normalisations: defaults are not written
+        document["timeline"]["periodic"] = True
+        document["slots"]["switches"][0]["time_shift"] = {"value": 0, "unit": "s"}
+        switch["conduction"]["gate"] = ["on", "on"]
+        written = ComponentStress.from_dict(document).to_dict()
+        self.assertNotIn("periodic", written["timeline"])
+        self.assertNotIn("time_shift", written["slots"]["switches"][0])
+        self.assertNotIn("gate", written["stress"]["switches"][0]["conduction"])
+        self.assertEqual(ComponentStress.from_dict(written), ComponentStress.from_dict(document))
+
+    def test_a_producer_builds_typed_objects_and_writes_a_valid_document(self):
+        period = 1e-5
+        provenance = aipe_core.Provenance("analytical", "ideal_switching", "tool.example", "1.0")
+        switch = SwitchStress(
+            "class.switch", period, 400.0, (ConductionInterval(0.0, 4e-6, 0.0, 10.0),),
+            (SwitchingEvent(0.0, "turn_on", 400.0, 0.0, "hard"), SwitchingEvent(4e-6, "turn_off", 400.0, 10.0, "hard")),
+            "current_direction", provenance)
+        current = Waveform((0.0, 4e-6, period), (0.0, 10.0, 0.0), "A")
+        inductor = aipe_core.MagneticStress(
+            "class.inductor", period, {"winding.main": current}, "winding.main",
+            Waveform(current.time, tuple(1e-4 * (i - current.mean()) for i in current.values), "V*s"),
+            current.mean(), provenance)
+        stress = ComponentStress(
+            id="stress.example", topology="buck", provenance=provenance, period=period, switching_periods=1,
+            periodic=True, operating_point=aipe_core.OperatingPoint("operating-point.example", switching_frequency=1e5),
+            switch_slots=(aipe_core.Slot("switch.high", "switch", "class.switch"),),
+            magnetic_slots=(aipe_core.Slot("magnetic.inductor", "magnetic", "class.inductor", kind="inductor",
+                                           windings=(aipe_core.Winding("winding.main"),), inductance=1e-4),),
+            capacitor_slots=(), switch_classes={"class.switch": switch},
+            magnetic_classes={"class.inductor": inductor}, capacitor_classes={})
+        self.assertEqual(aipe_core.validate(stress.to_dict()), [])
+        self.assertEqual(ComponentStress.from_dict(aipe_core.loads(aipe_core.dumps(stress))), stress)
+        embedded = aipe_core.StressSet("stress-set.example", (aipe_core.StressSetMember("member.a", "rated", stress, 1.0),), "time")
+        self.assertEqual(aipe_core.validate(embedded.to_dict()), [])
+        self.assertEqual(aipe_core.StressSet.from_dict(embedded.to_dict()), embedded)
+        with tempfile.TemporaryDirectory() as temp:
+            aipe_core.dump(stress, Path(temp) / "stress.json")
+            self.assertEqual(aipe_core.load_component_stress(Path(temp) / "stress.json"), stress)
+
     def test_dab_reproduces_the_electrical_design_benchmark(self):
         # AIPE-Electrical-Design docs/models.md: phi 22.5 deg, 100/7 A peak, 13.6775 A rms, 12.5 A and 25 A DC.
         stress = aipe_core.load_component_stress(DAB)

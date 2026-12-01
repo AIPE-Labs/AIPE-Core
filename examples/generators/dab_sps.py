@@ -47,7 +47,7 @@ def build(power: float = POWER, name: str = "nominal") -> dict:
 
     def slot(index, symmetry_class, group, shift, text):
         return {"id": f"switch.s{index}", "description": text, "group": group,
-                "symmetry_class": symmetry_class, "time_shift": q(shift, "s")}
+                "symmetry_class": symmetry_class, **({"time_shift": q(shift, "s")} if shift else {})}
 
     primary, secondary = "class.primary-bridge-switch", "class.secondary-bridge-switch"
     return {

@@ -107,7 +107,8 @@ def build() -> dict:
 
     def switch(name, side, shift):
         return {"id": f"switch.{name}-{side}", "description": f"Phase {name.upper()}, {side} side",
-                "group": "bridge", "symmetry_class": switch_class, "time_shift": q(shift, "s")}
+                "group": "bridge", "symmetry_class": switch_class,
+                **({"time_shift": q(shift, "s")} if shift else {})}
 
     return {
         "kind": "component-stress",
@@ -145,7 +146,8 @@ def build() -> dict:
                          switch("c", "low", PERIOD / 6)],
             "magnetics": [
                 {"id": f"magnetic.phase-inductor-{name}", "description": f"Phase {name.upper()} filter inductor",
-                 "symmetry_class": inductor_class, "time_shift": q(k * third, "s"), "kind": "inductor",
+                 "symmetry_class": inductor_class, **({"time_shift": q(k * third, "s")} if k else {}),
+                 "kind": "inductor",
                  "inductance": q(L_PHASE, "H"),
                  "windings": [{"id": "winding.phase-inductor"}]} for k, name in enumerate("abc")],
             "capacitors": [{"id": "capacitor.dc-link", "description": "DC-link capacitor bank",

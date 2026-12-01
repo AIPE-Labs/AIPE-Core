@@ -270,9 +270,9 @@ An Engineering State refers to a set, or to a single document, under `component_
 
 ## Cost in an optimisation loop
 
-Nothing requires a file. A producer may build `ComponentStress`, `SwitchStress`,
-`Waveform` and `StressSet` objects directly, or build the dictionary and call
-`ComponentStress.from_dict`; neither validates. Validation (`aipe_core.validate`) is a
+Nothing requires a file. A producer builds `ComponentStress`, `SwitchStress`, `Waveform`
+and `StressSet` objects directly and hands them to the consumers in memory; `to_dict`
+is needed only at an interface. Neither construction nor `from_dict` validates. Validation (`aipe_core.validate`) is a
 separate step, needed once per producer at an interface, not once per candidate.
 
 Measured with CPython 3.13 on one core, for the inverter example and for the same model
@@ -341,6 +341,40 @@ for slot, capacitor in stress.capacitors():
 
 To evaluate a loss once per class instead of once per slot, iterate
 `stress.switch_classes.items()` and multiply by `len(stress.members(class_id))`.
+
+## Writing a document
+
+A producer builds the typed objects and lets the package write the document, so that
+both sides of the contract use the same code:
+
+```python
+from aipe_core import (ComponentStress, ConductionInterval, OperatingPoint, Provenance, Slot,
+                       SwitchingEvent, SwitchStress, dump, validate)
+
+provenance = Provenance("analytical", "ideal_switching", "aipe.electrical-design", "0.3.0")
+switch = SwitchStress("class.switch", period, 400.0,
+                      (ConductionInterval(0.0, t_on, i_valley, i_peak),),
+                      (SwitchingEvent(0.0, "turn_on", 400.0, i_valley, "hard"),
+                       SwitchingEvent(t_on, "turn_off", 400.0, i_peak, "hard")),
+                      "current_direction", provenance)
+stress = ComponentStress(id="stress.example", topology="buck", provenance=provenance,
+                         operating_point=OperatingPoint("operating-point.example", switching_frequency=1 / period),
+                         period=period, switching_periods=1, periodic=True,
+                         switch_slots=(Slot("switch.high", "switch", "class.switch"),),
+                         magnetic_slots=(), capacitor_slots=(),
+                         switch_classes={"class.switch": switch}, magnetic_classes={}, capacitor_classes={})
+assert validate(stress.to_dict()) == []     # once, at the interface
+dump(stress, "component-stress.json")       # dump and dumps accept typed objects
+```
+
+`ComponentStress.from_dict(x.to_dict()) == x` always holds. For a document that was
+read, `to_dict()` returns the same document, including descriptions, extensions,
+record-level provenance and unknown slot kinds, with three normalisations: a
+`time_shift` of zero, a `gate` column that is `on` throughout, and `periodic: true` are
+not written because they are the defaults; numbers are written as floats. The example
+files are already in this form, so reading and writing them gives the same bytes.
+`StressSet.to_dict()` writes a member as a reference when it has a `document` artifact
+(the member file is written separately) and embeds it otherwise.
 
 ## Limits of 0.2.0
 

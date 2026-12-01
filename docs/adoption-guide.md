@@ -52,8 +52,39 @@ uniformly sampled channels. Add a producer of Component Stress next to them.
 
 1. Depend on `aipe-core` as above.
 2. Add `aipe_electrical.interfaces.component_stress` with one function per topology
-   model, for example `dab_sps_component_stress(op) -> dict`, returning a document that
-   passes `aipe_core.validate`.
+   model, for example `dab_sps_component_stress(op) -> aipe_core.ComponentStress`. Build
+   the typed objects and let Core write the document; do not assemble the dictionary by
+   hand:
+
+   ```python
+   import aipe_core
+   from aipe_core import ConductionInterval, SwitchingEvent, SwitchStress, Waveform
+
+   def dab_sps_component_stress(op) -> aipe_core.ComponentStress:
+       period, half, n = 1 / op.f_sw, 0.5 / op.f_sw, op.turns_ratio_np_ns
+       points = breakpoints(op)                    # [(t, i_L)] from 0 to T, rising-edge origin
+       t_phi, i0, i1 = points[1][0], points[0][1], points[1][1]
+       provenance = aipe_core.Provenance("analytical", "ideal_switching", "aipe.electrical-design",
+                                         __version__, MODEL_ID, tuple(report["assumptions"]))
+       primary = SwitchStress(
+           "class.primary-bridge-switch", period, op.v1,
+           (ConductionInterval(0.0, t_phi, i0, i1), ConductionInterval(t_phi, half, i1, -i0)),
+           (SwitchingEvent(0.0, "turn_on", op.v1, i0, "soft" if i0 < 0 else "hard"),
+            SwitchingEvent(half, "turn_off", op.v1, -i0, "hard" if -i0 > 0 else "soft")),
+           "current_direction", provenance)
+       series_current = Waveform(tuple(t for t, _ in points), tuple(i for _, i in points), "A")
+       ...                                         # secondary class, magnetics, capacitors, slots
+       return aipe_core.ComponentStress(id=..., topology="dual-active-bridge", provenance=provenance,
+                                        operating_point=aipe_core.OperatingPoint(...), period=period,
+                                        switching_periods=1, periodic=True, switch_slots=..., ...)
+
+   stress = dab_sps_component_stress(op)
+   assert aipe_core.validate(stress.to_dict()) == []
+   aipe_core.dump(stress, "component-stress.json")
+   ```
+
+   Downstream models in the same process take the object directly; several operating
+   points go into an `aipe_core.StressSet`.
 3. Build it from quantities the model already has:
 
    | Contract field | Source in `dab_sps` |
@@ -67,7 +98,8 @@ uniformly sampled channels. Add a producer of Component Stress next to them.
    | `provenance` | `method: analytical`, `fidelity: ideal_switching`, `model: MODEL_ID`, `assumptions: report["assumptions"]` |
 
    `examples/generators/dab_sps.py` in AIPE-Core is a 100-line reference of exactly this
-   mapping; its output must equal yours for the 10 kW benchmark to nine digits.
+   mapping (it writes the dictionary directly, to test the schema independently of the
+   typed objects); its output must equal yours for the 10 kW benchmark to nine digits.
 4. Add the three-phase two-level inverter model here (it is not part of Core).
    `examples/generators/three_phase_inverter.py` in AIPE-Core is a fixture, not a model
    to copy as a design tool, but its output is the reference shape: one switch class for

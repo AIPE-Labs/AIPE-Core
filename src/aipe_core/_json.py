@@ -45,8 +45,12 @@ def _encode(value: Any, indent: int) -> str:
 def dumps(document: Any) -> str:
     """Serialise deterministically: two-space indentation, arrays of scalars on one line.
 
-    Waveform columns stay readable in a diff this way. Non-finite numbers are errors.
+    Accepts a document dictionary or a typed object with ``to_dict`` (``ComponentStress``,
+    ``StressSet``). Waveform columns stay readable in a diff this way. Non-finite numbers
+    are errors.
     """
+    if hasattr(document, "to_dict"):
+        document = document.to_dict()
     return _encode(document, 0) + "\n"
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import cmath
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 # Three-point Gauss-Legendre nodes and weights on [0, 1]; exact for polynomials up to degree 5.
@@ -32,6 +32,7 @@ class Waveform:
     time: tuple[float, ...]
     values: tuple[float, ...]
     unit: str
+    description: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         if len(self.time) != len(self.values) or len(self.time) < 2:
@@ -47,13 +48,17 @@ class Waveform:
             tuple(float(t) for t in data["time"]["values"]),
             tuple(float(v) for v in data["value"]["values"]),
             data["value"]["unit"],
+            data.get("description"),
         )
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result: dict[str, Any] = {
             "time": {"unit": "s", "values": list(self.time)},
             "value": {"unit": self.unit, "values": list(self.values)},
         }
+        if self.description:
+            result["description"] = self.description
+        return result
 
     @property
     def period(self) -> float:
@@ -168,4 +173,4 @@ class Waveform:
         for k in range(len(time)):
             time[k] = min(period, max(time[k], time[k - 1] if k else 0.0))
         time[0], time[-1] = 0.0, period
-        return Waveform(tuple(time), tuple(values), self.unit)
+        return Waveform(tuple(time), tuple(values), self.unit, self.description)

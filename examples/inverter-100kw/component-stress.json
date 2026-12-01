@@ -58,11 +58,7 @@
         "id": "switch.a-high",
         "description": "Phase A, high side",
         "group": "bridge",
-        "symmetry_class": "class.bridge-switch",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        }
+        "symmetry_class": "class.bridge-switch"
       },
       {
         "id": "switch.b-high",
@@ -120,10 +116,6 @@
         "id": "magnetic.phase-inductor-a",
         "description": "Phase A filter inductor",
         "symmetry_class": "class.phase-inductor",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        },
         "kind": "inductor",
         "inductance": {
           "value": 0.00025,

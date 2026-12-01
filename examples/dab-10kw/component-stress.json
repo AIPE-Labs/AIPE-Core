@@ -49,11 +49,7 @@
         "id": "switch.s1",
         "description": "Primary leg A, high side",
         "group": "primary-bridge",
-        "symmetry_class": "class.primary-bridge-switch",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        }
+        "symmetry_class": "class.primary-bridge-switch"
       },
       {
         "id": "switch.s2",
@@ -79,21 +75,13 @@
         "id": "switch.s4",
         "description": "Primary leg B, low side",
         "group": "primary-bridge",
-        "symmetry_class": "class.primary-bridge-switch",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        }
+        "symmetry_class": "class.primary-bridge-switch"
       },
       {
         "id": "switch.s5",
         "description": "Secondary leg C, high side",
         "group": "secondary-bridge",
-        "symmetry_class": "class.secondary-bridge-switch",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        }
+        "symmetry_class": "class.secondary-bridge-switch"
       },
       {
         "id": "switch.s6",
@@ -119,11 +107,7 @@
         "id": "switch.s8",
         "description": "Secondary leg D, low side",
         "group": "secondary-bridge",
-        "symmetry_class": "class.secondary-bridge-switch",
-        "time_shift": {
-          "value": 0.0,
-          "unit": "s"
-        }
+        "symmetry_class": "class.secondary-bridge-switch"
       }
     ],
     "magnetics": [
