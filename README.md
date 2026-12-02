@@ -30,7 +30,8 @@ AIPE repositories and declare their capabilities to
   evidence
 - Offline checker that never downloads a schema; Core 0.1.0 documents remain valid
 - Two worked examples generated in CI: a 10 kW dual active bridge and a 100 kW
-  three-phase two-level inverter, plus four small models that consume them
+  three-phase two-level inverter, plus four small models that consume them. The example
+  documents ship with the package (`aipe_core.load_example`) as fixtures for consumers
 
 ## Installation
 
@@ -39,7 +40,7 @@ and it is optional; nothing needs a network connection, account or commercial so
 after installation.
 
 ```sh
-python -m pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"
+python -m pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.1"
 ```
 
 Without `[validation]` the package has no dependency: documents load and the typed
@@ -79,7 +80,7 @@ that a design is safe; see [docs/validation.md](docs/validation.md).
 
 ## Project Information
 
-- Version: 0.2.0 (release tag `v0.2.0`; see [CHANGELOG.md](CHANGELOG.md))
+- Version: 0.2.1 (release tag `v0.2.1`; schemas of release 0.2.0; see [CHANGELOG.md](CHANGELOG.md))
 - Status: Prototype (`aipe.yaml`: status `experimental`, maturity `prototype`)
 - Developer: Fulong Li
 - Organisation: Spirit Connect / AIPE Labs

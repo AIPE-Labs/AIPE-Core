@@ -11,7 +11,7 @@
 
 | Area | 0.1.0 | 0.2.0 |
 | --- | --- | --- |
-| Use from Python | Load `scripts/validate.py` by path from a checkout | `pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"`, then `import aipe_core` |
+| Use from Python | Load `scripts/validate.py` by path from a checkout | `pip install "aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.1"`, then `import aipe_core` |
 | Validator dependency | `jsonschema[format]` (pulls the GPL-licensed `rfc3987`) | `jsonschema[format-nongpl]`, as the optional extra `validation`; the same formats are checked |
 | Schemas | `schemas/*.schema.json` in the repository | The same files, also shipped inside the package: `aipe_core.schema_dir("0.2.0")` and, frozen, `aipe_core.schema_dir("0.1.0")` |
 | Schema `$id` base | `https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.1.0/schemas/` | `https://raw.githubusercontent.com/AIPE-Labs/AIPE-Core/v0.2.0/schemas/` |

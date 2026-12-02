@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.1 — 2026-12-02
+
+Patch release. The schemas are unchanged (release 0.2.0).
+
+- `aipe.yaml` declares `compatibility.core: "0.2.x"` and `engineering_state: "0.2.x"`.
+  AIPE-Registry accepts this line from its v0.2.0. Repositories that validate their
+  manifest together with Core's need it: with `0.1.x` declared here, a repository on
+  `0.2.x` was rejected. A repository still on `0.1.x` that validates this way needs
+  AIPE-Registry v0.2.1.
+- The example documents ship with the package: `aipe_core.example_names()`,
+  `example_path(name)` and `load_example(name)`, for example
+  `load_example("inverter-100kw/component-stress")`. Consumers can test against Core's
+  own fixtures at the version they pin instead of keeping copies. The wheel grows from
+  about 50 kB to about 105 kB (225 kB of JSON, compressed).
+- CI validates the manifest with the AIPE-Registry validator.
+
 ## 0.2.0 — 2026-12-01
 
 Core becomes an installable package and gains a topology-independent contract between

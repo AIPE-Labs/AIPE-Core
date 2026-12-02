@@ -205,8 +205,37 @@ class CompatibilityTests(unittest.TestCase):
     def test_version_matches_everywhere(self):
         text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn(f'version = "{aipe_core.__version__}"', text)
-        self.assertEqual(aipe_core.__version__, aipe_core.CURRENT_VERSION)
+        # Patch releases do not change the schemas: the package is 0.2.z, the schema release 0.2.0.
+        self.assertEqual(aipe_core.CURRENT_VERSION, "0.2.0")
+        self.assertEqual(aipe_core.__version__.rsplit(".", 1)[0], aipe_core.CURRENT_VERSION.rsplit(".", 1)[0])
+        manifest = load_json(ROOT / "aipe.yaml")
+        line = aipe_core.__version__.rsplit(".", 1)[0] + ".x"
+        self.assertEqual((manifest["compatibility"]["core"], manifest["compatibility"]["engineering_state"]), (line, line))
         self.assertIn(f"## {aipe_core.__version__} ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+
+class ShippedExampleTests(unittest.TestCase):
+    def test_every_example_document_is_available_by_name(self):
+        names = aipe_core.example_names()
+        self.assertEqual(names, ["dab-10kw/component-stress", "dab-10kw/component-stress-half-load",
+                                 "dab-10kw/component-stress-set", "dab-10kw/engineering-state",
+                                 "inverter-100kw/component-stress"])
+        for name in names:
+            with self.subTest(name=name):
+                document = aipe_core.load_example(name)
+                self.assertEqual(document, load_json(ROOT / "examples" / f"{name}.json"))
+                self.assertEqual(aipe_core.validate(document), [])
+                document["id"] = "changed.locally"  # a fresh dictionary each time
+                self.assertNotEqual(aipe_core.load_example(name)["id"], "changed.locally")
+
+    def test_paths_work_for_sets_and_unknown_names_are_explained(self):
+        stress_set = aipe_core.load_stress_set(aipe_core.example_path("dab-10kw/component-stress-set"))
+        self.assertEqual(len(stress_set.members), 2)
+        with self.assertRaises(KeyError) as caught:
+            aipe_core.example_path("dab-10kw/missing")
+        self.assertIn("inverter-100kw/component-stress", str(caught.exception))
+        with self.assertRaises(KeyError):
+            aipe_core.example_path("../pyproject")
 
 
 class ReleaseNotesTests(unittest.TestCase):
@@ -220,9 +249,12 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIsNone(changelog_section(text, "0.1.0"))  # heading without content
         self.assertIsNone(changelog_section(text, "0.2"))
         self.assertIsNone(changelog_section(text, "0.4.0"))
-        notes = changelog_section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), aipe_core.__version__)
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertTrue(changelog_section(changelog, aipe_core.__version__))
+        notes = changelog_section(changelog, "0.2.0")
         self.assertIn("Component Stress", notes)
         self.assertNotIn("First tagged release", notes)
+        self.assertNotIn("Patch release", notes)
 
 
 if __name__ == "__main__":

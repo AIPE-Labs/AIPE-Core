@@ -18,7 +18,7 @@ topology model, solver, device data or agent.
 | `src/aipe_core/stress.py`, `waveform.py` | Typed view of a Component Stress document and its reductions |
 | `scripts/validate.py` | Path-based entry point kept for Core 0.1 callers; do not rename its functions |
 | `scripts/release_notes.py` | Used by the release workflow |
-| `examples/` | Example documents, their generators (`generators/`, `generate.py`) and `consumers.py` |
+| `examples/` | Example documents, their generators (`generators/`, `generate.py`) and `consumers.py`. The wheel carries the documents (`aipe_core.load_example`) |
 | `tests/` | `unittest` suites; no test needs the network |
 | `docs/` | Contract, adoption guide, migration note, conventions, proposals |
 | `contracts/` | Semantic contracts for databases, tools, skills and agents |
@@ -59,7 +59,8 @@ aipe-core validate examples/*/*.json
 ## Releasing
 
 1. Set the version in `pyproject.toml` and `src/aipe_core/__init__.py`, and add a
-   `## <version> — <date>` section to `CHANGELOG.md`.
+   `## <version> — <date>` section to `CHANGELOG.md`. A patch release leaves the schemas
+   and `CURRENT_VERSION` alone; `aipe.yaml` declares the contract line (`0.2.x`).
 2. Merge to `main`. When the `Core contracts` workflow succeeds there, the `Release`
    workflow creates the tag `v<version>` and a GitHub Release with that changelog
    section. It does nothing when the tag exists or the changelog has no such section.
