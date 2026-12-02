@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ._examples import example_names, example_path, load_example
 from ._json import dump, dumps, load, loads
 from .migrate import migrate_state
 from .schemas import CURRENT_VERSION, SUPPORTED_VERSIONS, schema_base, schema_dir, validator
@@ -39,7 +40,7 @@ from .validation import (
 )
 from .waveform import Waveform
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "CURRENT_VERSION",
@@ -62,8 +63,11 @@ __all__ = [
     "document_kind",
     "dump",
     "dumps",
+    "example_names",
+    "example_path",
     "load",
     "load_component_stress",
+    "load_example",
     "load_stress_set",
     "loads",
     "migrate_state",

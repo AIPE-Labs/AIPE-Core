@@ -37,8 +37,8 @@
   ],
   "dependencies": [],
   "compatibility": {
-    "core": "0.1.x",
-    "engineering_state": "0.1.x",
+    "core": "0.2.x",
+    "engineering_state": "0.2.x",
     "integration": "native"
   },
   "tools": [

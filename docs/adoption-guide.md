@@ -8,7 +8,7 @@ Common to all repositories:
 
 ```toml
 # pyproject.toml
-dependencies = ["aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.0"]
+dependencies = ["aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.1"]
 ```
 
 ```python
@@ -34,14 +34,23 @@ Rules every consumer follows:
   (`aipe_core.load_stress_set`): size on `worst(...)`, score on `weighted_mean(...)`.
 - Validate once at your input boundary, not inside a loop
   (`load_component_stress(path, validate=False)` for data you produced yourself).
-Two documents to test against are in the package repository:
-`examples/dab-10kw/component-stress.json` and `examples/inverter-100kw/component-stress.json`.
+The documents to test against ship with the package (from 0.2.1), so a repository needs
+no copy of them in its own fixtures:
+
+```python
+aipe_core.example_names()      # dab-10kw/component-stress, dab-10kw/component-stress-half-load,
+                               # dab-10kw/component-stress-set, dab-10kw/engineering-state,
+                               # inverter-100kw/component-stress
+document = aipe_core.load_example("inverter-100kw/component-stress")           # a new dictionary
+stress_set = aipe_core.load_stress_set(aipe_core.example_path("dab-10kw/component-stress-set"))
+```
+
 A consumer is done when the same code path handles both without reading `topology`.
 `examples/consumers.py` in AIPE-Core shows a minimal version of each consumer.
 
-The capability manifest (`aipe.yaml`) of each repository keeps
-`compatibility.core: "0.1.x"` until AIPE-Registry accepts `0.2.x` (see the Registry
-section).
+The capability manifest (`aipe.yaml`) of a repository that has adopted Core 0.2 declares
+`compatibility.core: "0.2.x"`; AIPE-Registry accepts that line from its v0.2.0. Core's
+own manifest declares `0.2.x` from Core 0.2.1 (see the Registry section).
 
 ---
 
@@ -268,14 +277,14 @@ topology-specific constant in the code path.
 ## AIPE-Workflows (orchestration)
 
 1. Pin Core by installation, not by checkout. In `tools/ci/release-tags.json` set
-   `AIPE-Core` to `v0.2.0` and its commit, add `aipe-core 0.2.0` to the distributions,
+   `AIPE-Core` to `v0.2.1` and its commit, add `aipe-core 0.2.1` to the distributions,
    and install it like the specialist repositories.
 2. `engineering_state/state.py`: replace `find_core_dir` and the `importlib` loading of
    `scripts/validate.py` by `import aipe_core` and `aipe_core.validate_state(state)`.
    `--core` and `AIPE_CORE_DIR` are no longer needed. Until that change lands, the old
    code keeps working against a 0.2.0 checkout (see [migration-0.2.md](migration-0.2.md)).
-3. The registry check of `releases/AIPE-Core/aipe.yaml` keeps passing: the manifest
-   still declares `0.1.x`.
+3. The registry check of `releases/AIPE-Core/aipe.yaml`: Core 0.2.1 declares `0.2.x`,
+   so pin the Registry release named in the Registry section together with it.
 4. Pass one Component Stress file between tasks instead of DAB-specific values:
 
    | Adapter | Today | With Core 0.2.0 |
@@ -299,19 +308,20 @@ argument, and the semiconductor, magnetics and thermal tasks read the same stres
 
 ## AIPE-Registry
 
-Core's own manifest still says `compatibility.core: "0.1.x"` because
-`schema/capability-manifest.schema.json` only accepts that value. For repositories to
-declare 0.2:
+AIPE-Registry v0.2.0 accepts the contract lines `0.1.x` and `0.2.x` in
+`compatibility.core`, `compatibility.engineering_state` and dependency versions, and
+records that a Core 0.2 release serves both lines.
 
-1. In the manifest schema, change `compatibility.core`, `compatibility.engineering_state`
-   and the dependency `version` from `const: "0.1.x"` to a pattern or an enum that
-   includes `"0.2.x"`.
-2. `scripts/registry.py` compares a dependency version with the target manifest's
-   `schema_version` (`startswith`). Compare with the target's release version instead,
-   or keep manifest `schema_version` and Core release version as two separate fields.
-3. Refresh the Core snapshot: the input schema URL is now
-   `.../AIPE-Core/v0.2.0/schemas/engineering-state.schema.json` and there is a second
-   port, `component-stress`.
+Core's own manifest declares `core: "0.2.x"` and `engineering_state: "0.2.x"` from Core
+0.2.1. This matters when a repository validates its manifest by handing the Registry
+validator an explicit set of manifests, its own and Core's
+(`python scripts/validate.py ../AIPE-Core/aipe.yaml aipe.yaml`): without a pinned release
+the Registry reads the line Core declares.
+
+- A repository on `0.2.x` passes against Core 0.2.1 with Registry v0.2.0 or newer.
+- A repository still on `0.1.x` needs the Registry release in which a Core that declares
+  `0.2.x` also serves `0.1.x` in this mode (v0.2.1). Pin Core 0.2.1 and that Registry
+  release together.
 
 ## PCB, CAD and field-simulation repositories
 

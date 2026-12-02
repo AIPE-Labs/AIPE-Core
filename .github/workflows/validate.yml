@@ -24,6 +24,21 @@ jobs:
           python examples/consumers.py
           examples/dab-10kw/component-stress.json
           examples/inverter-100kw/component-stress.json
+  manifest:
+    # Other repositories hand Core's manifest to the Registry validator together with their own.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: AIPE-Labs/AIPE-Registry
+          ref: v0.2.1
+          path: registry
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r registry/requirements-dev.txt
+      - run: python registry/scripts/validate.py aipe.yaml
   package:
     runs-on: ubuntu-latest
     steps:
@@ -71,5 +86,10 @@ jobs:
               assert len(files) == count, (version, len(files))
           stress = aipe_core.load_component_stress("examples/inverter-100kw/component-stress.json")
           assert len(list(stress.switches())) == 6
+          assert len(aipe_core.example_names()) == 5, aipe_core.example_names()
+          assert "site-packages" in str(aipe_core.example_path("inverter-100kw/component-stress"))
+          for name in aipe_core.example_names():
+              assert aipe_core.validate(aipe_core.load_example(name)) == [], name
+          aipe_core.load_stress_set(aipe_core.example_path("dab-10kw/component-stress-set"))
           print("installed", aipe_core.__version__)
           PY
