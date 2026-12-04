@@ -73,20 +73,16 @@ jobs:
             --title "AIPE Core ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
           echo "created=true" >> "$GITHUB_OUTPUT"
 
-  pypi:
+  build:
     # Runs when this run created the tag and Release, or when started by hand for an
-    # existing tag. A re-run of this job alone reuses the outputs of the release job.
+    # existing tag. A re-run of a failed job reuses the outputs of the release job.
     needs: release
     if: >
       !cancelled() &&
       (needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/aipe-core/
     permissions:
       contents: read
-      id-token: write
     env:
       TAG: ${{ inputs.tag || needs.release.outputs.tag }}
     steps:
@@ -123,5 +119,28 @@ jobs:
           python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    # Only this job can obtain the PyPI identity, and it runs no code from the repository:
+    # it downloads what the build job made and hands it to the upload action.
+    needs: [release, build]
+    if: >
+      !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/aipe-core/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: dist
+          path: dist/
       - name: Upload to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

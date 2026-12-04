@@ -264,6 +264,12 @@ class PackagingTests(unittest.TestCase):
         self.assertIn('name = "aipe-core"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertIn("      name: pypi\n", text)
         self.assertEqual(text.count("id-token: write"), 1)
+        publish = text.split("\n  publish:\n", 1)[1]  # the only job with the PyPI identity runs no repository code
+        self.assertIn("id-token: write", publish)
+        for word in ("actions/checkout", "run:", "contents:"):
+            self.assertNotIn(word, publish)
+        self.assertRegex(text, r"uses: actions/upload-artifact@[0-9a-f]{40}\b")
+        self.assertRegex(publish, r"uses: actions/download-artifact@[0-9a-f]{40}\b")
         self.assertIn("permissions: {}\n", text)  # nothing at workflow level
         self.assertRegex(text, r"uses: pypa/gh-action-pypi-publish@[0-9a-f]{40}\b")
         for word in ("password", "secrets.", "skip-existing"):
