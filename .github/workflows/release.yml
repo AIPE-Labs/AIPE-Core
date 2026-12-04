@@ -1,24 +1,44 @@
 name: Release
 # After "Core contracts" succeeds on main: if the version in pyproject.toml has no tag
-# yet and CHANGELOG.md has a section for it, tag that commit and publish a GitHub
-# Release with the changelog section as notes. Otherwise do nothing.
+# yet and CHANGELOG.md has a section for it, tag that commit, publish a GitHub Release
+# with the changelog section as notes, and upload the package to PyPI. Otherwise do
+# nothing.
+#
+# PyPI upload uses Trusted Publishing (GitHub OIDC); there is no token. PyPI must know
+# this publisher: project aipe-core, owner AIPE-Labs, repository AIPE-Core, workflow
+# release.yml, environment pypi.
+#
+# If the upload fails after the tag and Release exist (publisher not configured yet,
+# PyPI unavailable), use "Re-run failed jobs" on that run, or run this workflow by hand
+# with the tag. Neither creates a tag or Release a second time.
 on:
   workflow_run:
     workflows: ['Core contracts']
     types: [completed]
     branches: [main]
-permissions:
-  contents: write
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to upload to PyPI, for example v0.2.2
+        required: true
+        type: string
+permissions: {}
 concurrency:
   group: release
   cancel-in-progress: false
 jobs:
   release:
     if: >
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      created: ${{ steps.create.outputs.created }}
+      tag: ${{ steps.decide.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,12 +61,67 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Tag and publish
+      - name: Tag and publish the GitHub Release
+        id: create
         if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.decide.outputs.tag }}
           SHA: ${{ github.event.workflow_run.head_sha }}
-        run: >
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA"
-          --title "AIPE Core ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "AIPE Core ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  pypi:
+    # Runs when this run created the tag and Release, or when started by hand for an
+    # existing tag. A re-run of this job alone reuses the outputs of the release job.
+    needs: release
+    if: >
+      !cancelled() &&
+      (needs.release.outputs.created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/aipe-core/
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The tag is the version of the package at that commit
+        id: version
+        run: |
+          version="$(python scripts/release_notes.py)"
+          if [ "v${version}" != "$TAG" ]; then
+            echo "::error::Tag ${TAG} does not match the package version ${version} at that commit; refusing to upload."
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - name: The version is not on PyPI yet
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          status="$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/aipe-core/${VERSION}/json")"
+          if [ "$status" = "200" ]; then
+            echo "::error::aipe-core ${VERSION} is already on PyPI. A published version cannot be replaced; release a new version instead."
+            exit 1
+          fi
+          if [ "$status" != "404" ]; then
+            echo "::error::Could not ask PyPI whether aipe-core ${VERSION} exists (HTTP ${status}). Nothing was uploaded; re-run this job."
+            exit 1
+          fi
+      - name: Build and check the distributions
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Upload to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

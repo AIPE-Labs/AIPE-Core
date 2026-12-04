@@ -5,7 +5,8 @@ Guidance for people and coding agents working in this repository.
 ## What this repository is
 
 AIPE Core is the shared contract of the AIPE repositories: JSON Schemas, a validator and
-typed Python objects. Other repositories install it from a git tag. It contains no
+typed Python objects. Other repositories install it from PyPI (`aipe-core`) or from a git
+tag. It contains no
 topology model, solver, device data or agent.
 
 ## Layout
@@ -58,10 +59,20 @@ aipe-core validate examples/*/*.json
 
 ## Releasing
 
-1. Set the version in `pyproject.toml` and `src/aipe_core/__init__.py`, and add a
-   `## <version> — <date>` section to `CHANGELOG.md`. A patch release leaves the schemas
-   and `CURRENT_VERSION` alone; `aipe.yaml` declares the contract line (`0.2.x`).
+1. Set the version in `pyproject.toml` and `src/aipe_core/__init__.py`, add a
+   `## <version> — <date>` section to `CHANGELOG.md`, and point the links in `README.md`
+   at the new tag (they are absolute because the README is the PyPI project page; a test
+   checks them). A patch release leaves the schemas and `CURRENT_VERSION` alone;
+   `aipe.yaml` declares the contract line (`0.2.x`).
 2. Merge to `main`. When the `Core contracts` workflow succeeds there, the `Release`
    workflow creates the tag `v<version>` and a GitHub Release with that changelog
-   section. It does nothing when the tag exists or the changelog has no such section.
-3. Tags are never moved. A mistake is fixed by a new version.
+   section, then uploads the sdist and wheel to PyPI. It does nothing when the tag exists
+   or the changelog has no such section.
+3. The upload uses PyPI Trusted Publishing: no token is stored anywhere. PyPI knows the
+   publisher as project `aipe-core`, owner `AIPE-Labs`, repository `AIPE-Core`, workflow
+   `release.yml`, environment `pypi`; do not rename any of these.
+4. If the upload fails after the tag and Release exist, choose "Re-run failed jobs" on
+   that run, or start the `Release` workflow by hand with the tag. A version that is
+   already on PyPI is refused with an error, never skipped.
+5. Tags are never moved and a PyPI version cannot be replaced. A mistake is fixed by a
+   new version.

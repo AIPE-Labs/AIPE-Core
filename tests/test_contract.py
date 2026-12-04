@@ -238,6 +238,38 @@ class ShippedExampleTests(unittest.TestCase):
             aipe_core.example_path("../pyproject")
 
 
+class PackagingTests(unittest.TestCase):
+    """The README is the PyPI project page and the release workflow is what PyPI trusts."""
+
+    def test_readme_links_are_absolute_and_pinned_to_this_release(self):
+        import re
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        targets = re.findall(r"\]\(([^)]+)\)", text)
+        self.assertGreater(len(targets), 10)
+        base = "https://github.com/AIPE-Labs/AIPE-Core/blob/"
+        for target in targets:
+            with self.subTest(target=target):
+                self.assertTrue(target.startswith("https://"), "relative links do not resolve on PyPI")
+                if target.startswith(base):
+                    tag, _, path = target[len(base):].partition("/")
+                    self.assertEqual(tag, f"v{aipe_core.__version__}")
+                    self.assertTrue((ROOT / path).exists(), path)
+        self.assertIn(f"AIPE-Core@v{aipe_core.__version__}", text)
+        self.assertIn('pip install "aipe-core[validation]"', text)
+
+    def test_release_workflow_matches_the_pypi_trusted_publisher(self):
+        # PyPI is configured with: project aipe-core, workflow release.yml, environment pypi.
+        workflow = ROOT / ".github/workflows/release.yml"
+        text = workflow.read_text(encoding="utf-8")
+        self.assertIn('name = "aipe-core"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        self.assertIn("      name: pypi\n", text)
+        self.assertEqual(text.count("id-token: write"), 1)
+        self.assertIn("permissions: {}\n", text)  # nothing at workflow level
+        self.assertRegex(text, r"uses: pypa/gh-action-pypi-publish@[0-9a-f]{40}\b")
+        for word in ("password", "secrets.", "skip-existing"):
+            self.assertNotIn(word, text)
+
+
 class ReleaseNotesTests(unittest.TestCase):
     def test_version_and_changelog_section(self):
         from scripts.release_notes import changelog_section, project_version
