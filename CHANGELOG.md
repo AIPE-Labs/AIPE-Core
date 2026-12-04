@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.2 — 2026-12-04
+
+Patch release. The package and the schemas are unchanged; this release publishes itself.
+
+- `aipe-core` is published on PyPI: `pip install aipe-core`, or
+  `pip install "aipe-core[validation]"` for the validator. Installing from a git tag
+  keeps working.
+- The release workflow uploads the sdist and wheel to PyPI after it has created the tag
+  and the GitHub Release, by Trusted Publishing (no stored token). A failed upload can
+  be repeated with "Re-run failed jobs" or by running the workflow by hand for the tag;
+  a version already on PyPI is refused, and a tag that does not match the package
+  version at its commit is refused.
+- CI builds the sdist and wheel on every pull request and checks their metadata.
+- The links in `README.md` are absolute and pinned to the release tag, so that the PyPI
+  project page resolves them.
+
 ## 0.2.1 — 2026-12-02
 
 Patch release. The schemas are unchanged (release 0.2.0).

@@ -8,7 +8,9 @@ Common to all repositories:
 
 ```toml
 # pyproject.toml
-dependencies = ["aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.1"]
+dependencies = ["aipe-core[validation]>=0.2.2,<0.3"]          # from PyPI (0.2.2 and later)
+# or, pinned to a tag without PyPI:
+# dependencies = ["aipe-core[validation] @ git+https://github.com/AIPE-Labs/AIPE-Core@v0.2.2"]
 ```
 
 ```python
@@ -277,7 +279,7 @@ topology-specific constant in the code path.
 ## AIPE-Workflows (orchestration)
 
 1. Pin Core by installation, not by checkout. In `tools/ci/release-tags.json` set
-   `AIPE-Core` to `v0.2.1` and its commit, add `aipe-core 0.2.1` to the distributions,
+   `AIPE-Core` to `v0.2.2` and its commit, add `aipe-core 0.2.2` to the distributions,
    and install it like the specialist repositories.
 2. `engineering_state/state.py`: replace `find_core_dir` and the `importlib` loading of
    `scripts/validate.py` by `import aipe_core` and `aipe_core.validate_state(state)`.
