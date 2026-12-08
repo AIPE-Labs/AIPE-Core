@@ -276,6 +276,62 @@ class PackagingTests(unittest.TestCase):
             self.assertNotIn(word, text)
 
 
+class QuickstartTests(unittest.TestCase):
+    """What aipe.yaml tells the Registry about starting this package."""
+
+    def run_cli(self, *arguments):
+        import contextlib
+        import io
+
+        from aipe_core.cli import main
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            code = main(list(arguments))
+        return code, output.getvalue()
+
+    def test_manifest_names_this_release_and_real_commands(self):
+        manifest = load_json(ROOT / "aipe.yaml")
+        quickstart = manifest["quickstart"]
+        self.assertEqual(quickstart["install"], f'python -m pip install "aipe-core[validation]=={aipe_core.__version__}"')
+        for entry in quickstart["entry_points"]:
+            self.assertIn(f"/blob/v{aipe_core.__version__}/", entry["url"])
+            self.assertTrue((ROOT / entry["url"].split(f"/blob/v{aipe_core.__version__}/")[1]).exists())
+        for key in ("self_test", "first_command"):
+            program, *arguments = quickstart[key].split()
+            self.assertEqual(program, "aipe-core")
+            code, _ = self.run_cli(*arguments)
+            self.assertEqual(code, 0, quickstart[key])
+        for task in manifest["tasks"]:
+            self.assertIn(task["capability"], manifest["capabilities"])
+            self.assertNotIn("aipe.core", task.get("next", []))
+
+    def test_self_test_passes_and_says_what_it_shows(self):
+        code, text = self.run_cli("self-test", "--strict")
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("FAIL", text)
+        self.assertIn("valid against the shipped schemas", text)
+        self.assertIn("does not validate your own", text)
+
+    def test_self_test_fails_on_a_broken_installation(self):
+        from unittest import mock
+
+        from aipe_core import selftest
+        with mock.patch.object(selftest, "example_names", return_value=["dab-10kw/component-stress"]):
+            code, text = self.run_cli("self-test")
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED", text)
+
+    def test_describe_and_examples(self):
+        code, text = self.run_cli("examples")
+        self.assertEqual((code, len(text.splitlines())), (0, 5))
+        code, text = self.run_cli("describe", "inverter-100kw/component-stress")
+        self.assertEqual(code, 0)
+        self.assertIn("6 positions", text)
+        self.assertIn("113.5 A rms", text)
+        for name in ("dab-10kw/component-stress-set", str(ROOT / "examples/dab-10kw/engineering-state.json")):
+            self.assertEqual(self.run_cli("describe", name)[0], 0)
+        self.assertEqual(self.run_cli("validate", "dab-10kw/component-stress")[0], 0)
+
+
 class ReleaseNotesTests(unittest.TestCase):
     def test_version_and_changelog_section(self):
         from scripts.release_notes import changelog_section, project_version

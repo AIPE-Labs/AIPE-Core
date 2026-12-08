@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.3 — 2026-12-08
+
+Patch release. The schemas are unchanged (release 0.2.0).
+
+- `aipe-core self-test` (also `python -m aipe_core self-test`): checks an installation
+  without network, checkout or files of the caller. It validates the shipped example
+  documents against the shipped schemas, checks that invalid documents are rejected,
+  that typed objects write back the documents they read, and two reference values. A
+  pass shows that the installation is complete and consistent, nothing more. Without
+  `jsonschema` the validation checks are reported as skipped and the result is a pass;
+  `--strict` makes that a failure.
+- `aipe-core examples` lists the shipped example documents; `aipe-core describe NAME`
+  prints a summary of a shipped example or of a file; `aipe-core validate` accepts
+  example names.
+- `aipe.yaml` declares `quickstart` (install, self-test, first command) and `tasks` for
+  the AIPE-Registry v0.3.0 task index. CI validates the manifest with that release.
+- Release workflow: the "already on PyPI" check reads the project-level release list
+  instead of the per-version address, which can answer with a stale "not found".
+
 ## 0.2.2 — 2026-12-04
 
 Patch release. The package and the schemas are unchanged; this release publishes itself.

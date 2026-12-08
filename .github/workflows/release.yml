@@ -105,13 +105,15 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          status="$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/aipe-core/${VERSION}/json")"
-          if [ "$status" = "200" ]; then
-            echo "::error::aipe-core ${VERSION} is already on PyPI. A published version cannot be replaced; release a new version instead."
+          # The project-level document lists every release; the per-version URL can serve a stale 404.
+          status="$(curl -s -o "$RUNNER_TEMP/project.json" -w '%{http_code}' "https://pypi.org/pypi/aipe-core/json")"
+          if [ "$status" = "404" ]; then
+            echo "aipe-core is not on PyPI yet."
+          elif [ "$status" != "200" ]; then
+            echo "::error::Could not ask PyPI which versions of aipe-core exist (HTTP ${status}). Nothing was uploaded; re-run this job."
             exit 1
-          fi
-          if [ "$status" != "404" ]; then
-            echo "::error::Could not ask PyPI whether aipe-core ${VERSION} exists (HTTP ${status}). Nothing was uploaded; re-run this job."
+          elif python -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1]))["releases"])' "$RUNNER_TEMP/project.json" "$VERSION"; then
+            echo "::error::aipe-core ${VERSION} is already on PyPI. A published version cannot be replaced; release a new version instead."
             exit 1
           fi
       - name: Build and check the distributions

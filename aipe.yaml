@@ -69,9 +69,10 @@
   "validation": {
     "status": "tested",
     "evidence": [
-      "tests/test_contract.py",
+      ".github/workflows/validate.yml",
+      "src/aipe_core/selftest.py",
       "tests/test_component_stress.py",
-      ".github/workflows/validate.yml"
+      "tests/test_contract.py"
     ],
     "limitations": [
       "Schema and semantic checks do not prove engineering correctness or authenticate artifacts.",
@@ -87,5 +88,44 @@
     "docs/metadata.md",
     "docs/validation.md",
     "contracts/README.md"
+  ],
+  "quickstart": {
+    "install": "python -m pip install \"aipe-core[validation]==0.2.3\"",
+    "requires": [
+      "python>=3.10"
+    ],
+    "self_test": "aipe-core self-test --strict",
+    "first_command": "aipe-core describe inverter-100kw/component-stress",
+    "entry_points": [
+      {
+        "kind": "documentation",
+        "url": "https://github.com/AIPE-Labs/AIPE-Core/blob/v0.2.3/docs/component-stress.md"
+      },
+      {
+        "kind": "documentation",
+        "url": "https://github.com/AIPE-Labs/AIPE-Core/blob/v0.2.3/docs/adoption-guide.md"
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "task": "Validate an Engineering State or Component Stress document offline",
+      "capability": "offline-state-validation"
+    },
+    {
+      "task": "Read the stress on a switch, magnetic or capacitor slot from a Component Stress document or set (worst case, weighted mean) to size the part",
+      "capability": "component-stress-schema",
+      "next": [
+        "aipe.semiconductor-database",
+        "aipe.magnetics-design"
+      ]
+    },
+    {
+      "task": "Get example Component Stress documents (10 kW DAB, 100 kW three-phase inverter) to test a tool against",
+      "capability": "component-stress-schema",
+      "next": [
+        "aipe.electrical-design"
+      ]
+    }
   ]
 }

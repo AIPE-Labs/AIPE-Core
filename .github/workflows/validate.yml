@@ -32,13 +32,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: AIPE-Labs/AIPE-Registry
-          ref: v0.2.1
+          ref: v0.3.0
           path: registry
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install -r registry/requirements-dev.txt
-      - run: python registry/scripts/validate.py aipe.yaml
+      - run: python scripts/check_manifest.py registry
   package:
     runs-on: ubuntu-latest
     steps:
@@ -70,11 +70,17 @@ jobs:
           else:
               raise SystemExit("validation should need jsonschema")
           PY
+          venv/bin/aipe-core self-test
+          if venv/bin/aipe-core self-test --strict; then echo "strict self-test must fail without jsonschema"; exit 1; fi
           venv/bin/pip install "$(ls "$GITHUB_WORKSPACE"/dist/*.whl)[validation]"
       - name: Use the installed package outside the checkout
         run: |
           cd "$RUNNER_TEMP"
           venv/bin/aipe-core --version
+          mkdir empty && cd empty
+          ../venv/bin/aipe-core self-test --strict
+          ../venv/bin/aipe-core describe inverter-100kw/component-stress
+          cd ..
           venv/bin/aipe-core validate examples/dab-10kw/engineering-state.json \
             examples/dab-10kw/component-stress.json examples/dab-10kw/component-stress-set.json \
             examples/inverter-100kw/component-stress.json
