@@ -18,6 +18,7 @@ topology model, solver, device data or agent.
 | `src/aipe_core/validation.py` | Schema and cross-reference checks for both documents |
 | `src/aipe_core/stress.py`, `waveform.py` | Typed view of a Component Stress document and its reductions |
 | `scripts/validate.py` | Path-based entry point kept for Core 0.1 callers; do not rename its functions |
+| `src/aipe_core/selftest.py` | `aipe-core self-test`: the command the Registry declares as this package's self-test |
 | `scripts/release_notes.py` | Used by the release workflow |
 | `examples/` | Example documents, their generators (`generators/`, `generate.py`) and `consumers.py`. The wheel carries the documents (`aipe_core.load_example`) |
 | `tests/` | `unittest` suites; no test needs the network |
@@ -33,6 +34,7 @@ python -m unittest discover -s tests -v
 python examples/generate.py --check
 python examples/consumers.py examples/dab-10kw/component-stress.json examples/inverter-100kw/component-stress.json
 aipe-core validate examples/*/*.json
+aipe-core self-test --strict
 ```
 
 ## Rules
@@ -62,8 +64,9 @@ aipe-core validate examples/*/*.json
 1. Set the version in `pyproject.toml` and `src/aipe_core/__init__.py`, add a
    `## <version> — <date>` section to `CHANGELOG.md`, and point the links in `README.md`
    at the new tag (they are absolute because the README is the PyPI project page; a test
-   checks them). A patch release leaves the schemas and `CURRENT_VERSION` alone;
-   `aipe.yaml` declares the contract line (`0.2.x`).
+   checks them). `aipe.yaml` names the version in `quickstart.install` and in its
+   documentation links; a test checks that too. A patch release leaves the schemas and
+   `CURRENT_VERSION` alone; `aipe.yaml` declares the contract line (`0.2.x`).
 2. Merge to `main`. When the `Core contracts` workflow succeeds there, the `Release`
    workflow creates the tag `v<version>` and a GitHub Release with that changelog
    section, then uploads the sdist and wheel to PyPI. It does nothing when the tag exists
