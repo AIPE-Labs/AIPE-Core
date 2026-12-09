@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.3 — 2026-12-08
+## 0.2.3 — 2026-12-09
 
 Patch release. The schemas are unchanged (release 0.2.0).
 
@@ -15,7 +15,7 @@ Patch release. The schemas are unchanged (release 0.2.0).
   prints a summary of a shipped example or of a file; `aipe-core validate` accepts
   example names.
 - `aipe.yaml` declares `quickstart` (install, self-test, first command) and `tasks` for
-  the AIPE-Registry v0.3.0 task index. CI validates the manifest with that release.
+  the AIPE-Registry task index (Registry 0.3). CI validates the manifest with Registry v0.3.1.
 - Release workflow: the "already on PyPI" check reads the project-level release list
   instead of the per-version address, which can answer with a stale "not found".
 
